@@ -24,7 +24,7 @@ const calc = a => {
 };
 const here = () => location.origin + location.pathname;
 
-const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false, props: null, result: null, delta: null, msgs: [], notes: null, unread: 0, repId: null, chatTimer: null, pollTimer: null, draft: '', soc: null, sr: null, qtext: '', pv: null, pvd: null, priv: null, prevTab: 'profile', cb: null, inviting: false };
+const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false, props: null, result: null, delta: null, msgs: [], notes: null, unread: 0, repId: null, chatTimer: null, pollTimer: null, draft: '', soc: null, sr: null, qtext: '', pv: null, pvd: null, priv: null, prevTab: 'profile', cb: null, inviting: false, media: [], upl: false };
 
 function go(view, note) { S.view = view; S.note = note || null; render(); }
 function say(t, ok) {            // update the message line without re-rendering (keeps what was typed)
@@ -177,7 +177,8 @@ const RPC_MSG = {
   'you cannot invite this player': 'You cannot invite this player.', 'only players can invite': 'Only players of this game can invite.',
   'no invitation': 'This invitation is no longer available.', 'you blocked this player': 'You blocked this player. Unblock them first.',
   'already requested or friends': 'You already sent a request or are friends.', 'player not found': 'Player not found.', 'no pending request': 'This request is no longer available.',
-  'cannot add yourself': 'You cannot add yourself.'
+  'cannot add yourself': 'You cannot add yourself.',
+  'max 3 videos': 'A game can have up to 3 videos.', 'not in this game': 'Only players of this game can add photos and videos.', 'cannot remove': 'You can only remove your own uploads.'
 };
 const rpcErr = e => RPC_MSG[(e && e.message) || ''] || 'Something went wrong. Please try again.';
 const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
@@ -226,6 +227,7 @@ async function loadOne(id, quiet) {
     sb.from('rating_events').select('old_level,new_level').eq('match_id', id).eq('user_id', S.uid).maybeSingle(),
     mem ? sb.from('match_messages').select('id,user_id,body,created_at').eq('match_id', id).order('created_at', { ascending: false }).limit(100) : Promise.resolve({ data: [] })
   ]);
+  await loadMedia(id);
   S.props = (pr.data || [])[0] || null; S.result = rs.data || null; S.delta = dl.data || null;
   S.msgs = (ms.data || []).slice().reverse();
   await loadIds(S.msgs.map(m => m.user_id).concat(S.props ? [S.props.proposed_by] : []));
@@ -378,7 +380,7 @@ function gameTab() {
     <div class="court"><div class="team"><div class="m tl">Team 1</div>${cell(1, 'left')}${cell(1, 'right')}</div><div class="team"><div class="m tl">Team 2</div>${cell(2, 'left')}${cell(2, 'right')}</div></div>
     <div class="mt12">${act}</div>
     ${g.type === 'competitive' && g.status === 'scheduled' ? '<div class="m mt12">Competitive games change levels once the result is approved by the other team.</div>' : ''}
-    ${resultHtml(g)}${chatCard(g)}`;
+    ${resultHtml(g)}${mediaHtml(g)}${chatCard(g)}`;
 }
 function newTab() {
   const def = new Date(Date.now() + 864e5); def.setMinutes(0, 0, 0); def.setHours(def.getHours() + 1);
@@ -484,6 +486,52 @@ async function changeField(field, value) {
 }
 async function afterSocial(msg) { S.flash = msg || null; await loadSocial(); }
 
+
+/* ---------- photos and videos ---------- */
+const PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }, VIDEO_TYPES = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
+const SLOTS = [['team1', 'Team 1'], ['team2', 'Team 2'], ['net', 'Everyone at the net']];
+async function loadMedia(id) {
+  const r = await sb.from('match_media').select('id,kind,slot,storage_path,uploaded_by').eq('match_id', id).order('id', { ascending: true });
+  if (r.error) { S.media = []; return; }
+  const rows = r.data || [];
+  if (rows.length) {
+    const s = await sb.storage.from('match-media').createSignedUrls(rows.map(x => x.storage_path), 3600);
+    const map = {}; ((s && s.data) || []).forEach(x => { if (x && x.signedUrl) map[x.path] = x.signedUrl; });
+    rows.forEach(x => { x.url = map[x.storage_path] || ''; });
+  }
+  S.media = rows; await loadIds(rows.map(x => x.uploaded_by));
+}
+const httpsUrl = u => /^https:\/\//i.test(u || '') ? u : '';
+function mediaHtml(g) {
+  if (g.status === 'cancelled') return '';
+  const mem = isMember(g), started = new Date(g.starts_at) <= new Date(), photos = S.media.filter(x => x.kind === 'photo'), vids = S.media.filter(x => x.kind === 'video');
+  if (!mem && !S.media.length) return '';
+  const can = mem && started;
+  const file = (kind, slot, label) => `<label class="b filebtn${S.upl ? ' dis' : ''}">${S.upl ? 'Uploading…' : label}<input class="vh" type="file" accept="${kind === 'photo' ? 'image/jpeg,image/png,image/webp' : 'video/mp4,video/quicktime,video/webm'}" data-up="${kind}"${slot ? ` data-slot="${slot}"` : ''}${S.upl ? ' disabled' : ''}></label>`;
+  const tile = x => `<div class="mtile">${x.url ? `<img src="${esc(httpsUrl(x.url))}" alt="Game photo" loading="lazy">` : '<div class="m center pad-s">Photo unavailable</div>'}${x.uploaded_by === S.uid ? `<button class="b mrm" data-a="rmmedia" data-id="${x.id}" aria-label="Remove photo">Remove</button>` : ''}</div>`;
+  let h = '<div class="card"><b>Photos and videos</b>';
+  if (mem && !started) h += '<div class="m mt4">You can add photos and videos once the game starts.</div>';
+  h += '<div class="mgrid mt8">' + SLOTS.map(([k, label]) => { const x = photos.find(p => p.slot === k); return `<div><div class="m">${label}</div>${x ? tile(x) : can ? `<div class="mtile empty">${file('photo', k, 'Add photo')}</div>` : '<div class="mtile empty m">–</div>'}</div>`; }).join('') + '</div>';
+  h += `<div class="m mt12">Videos (${vids.length} of 3)</div>` + vids.map(x => `<div class="mt8">${x.url ? `<video controls preload="metadata" playsinline src="${esc(httpsUrl(x.url))}"></video>` : '<div class="m">Video unavailable</div>'}<div class="row sp"><span class="m">Added by ${esc(nm(x.uploaded_by))}</span>${x.uploaded_by === S.uid ? `<button class="b" data-a="rmmedia" data-id="${x.id}">Remove</button>` : ''}</div></div>`).join('');
+  if (can && vids.length < 3) h += `<div class="mt8">${file('video', '', 'Add video')}</div>`;
+  return h + '<div id="mediamsg" class="msg" role="alert"></div></div>';
+}
+async function uploadMedia(input) {
+  const f = input.files && input.files[0], kind = input.dataset.up, slot = input.dataset.slot || null, m = document.getElementById('mediamsg'), g = S.cur;
+  input.value = ''; if (!f || !g || S.upl) return;
+  const types = kind === 'photo' ? PHOTO_TYPES : VIDEO_TYPES, ext = types[f.type], max = kind === 'photo' ? 10 * 1048576 : 50 * 1048576;
+  const say2 = s => { if (m) m.textContent = s; };
+  if (!['photo', 'video'].includes(kind) || (kind === 'photo' && !SLOTS.some(x => x[0] === slot))) return;
+  if (!ext) return say2(kind === 'photo' ? 'Use a JPG, PNG or WebP photo.' : 'Use an MP4, MOV or WebM video.');
+  if (f.size > max) return say2(`That file is too big. The limit is ${kind === 'photo' ? '10' : '50'} MB.`);
+  S.upl = true; render();
+  const path = `${g.id}/${S.uid}/${crypto.randomUUID()}.${ext}`;
+  const up = await sb.storage.from('match-media').upload(path, f, { contentType: f.type, upsert: false });
+  let err = up.error ? 'The upload failed. Please try again.' : null;
+  if (!err) { const r = await sb.rpc('add_match_media', { mid: g.id, k: kind, s: slot, path }); if (r.error) { err = rpcErr(r.error); await sb.storage.from('match-media').remove([path]); } }
+  S.upl = false; S.err = err; if (!err) S.flash = kind === 'photo' ? 'Photo added.' : 'Video added.';
+  await loadOne(g.id, !!err);
+}
 /* ---------- auth flow ---------- */
 function friendly(err) {
   const m = (err && err.message || '').toLowerCase();
@@ -559,6 +607,12 @@ const actions = {
     await friendDel(d.id); await afterSocial('Player blocked.');
   },
   unblock: async d => { if (!isUuid(d.id)) return; await sb.from('blacklist').delete().eq('user_id', S.uid).eq('blocked_id', d.id); await afterSocial('Player unblocked.'); },
+  rmmedia: async d => {
+    const r = await sb.rpc('remove_match_media', { p_id: Number(d.id) });
+    if (r.error) { S.err = rpcErr(r.error); return render(); }
+    if (typeof r.data === 'string') await sb.storage.from('match-media').remove([r.data]);
+    S.flash = 'Removed.'; await loadOne(S.cur.id);
+  },
   inviteopen: () => { S.inviting = true; render(); },
   inviteclose: () => { S.inviting = false; render(); },
   invite: async d => {
@@ -747,6 +801,7 @@ document.addEventListener('click', e => {
   const fn = actions[t.dataset.a];
   if (fn) fn(t.dataset);
 });
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('input[type=file][data-up]')) uploadMedia(e.target); });
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.card.click[data-a]')) { e.preventDefault(); e.target.click(); }
 });
