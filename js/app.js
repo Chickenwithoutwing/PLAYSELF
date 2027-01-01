@@ -21,7 +21,7 @@ const calc = a => {
 };
 const here = () => location.origin + location.pathname;
 
-const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false };
+const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false };
 
 function go(view, note) { S.view = view; S.note = note || null; render(); }
 function say(t, ok) {            // update the message line without re-rendering (keeps what was typed)
@@ -110,17 +110,159 @@ const views = {
   },
 
   home: () => {
-    const p = S.profile;
-    const initials = ((p.first_name || '?')[0] + (p.last_name || '')[0]).toUpperCase();
-    return `<div class="pad-s"><div class="row sp"><div class="row"><span class="av">${esc(initials)}</span><div><b>${esc(p.first_name)} ${esc(p.last_name)}</b><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div></div></div><button class="b" data-a="logout">Log out</button></div>
-      <div class="card center"><div class="m">Your level</div><div class="level">${Number(p.level).toFixed(2)}</div><div class="m">${lbl(Number(p.level))}</div></div>
-      <div class="card"><b>You are signed in.</b><div class="mt4 m">Games, open games, score approvals and chat are coming in the next steps.</div></div></div>`;
+    const p = S.profile, t = S.tab;
+    const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'new' ? newTab() : t === 'game' ? gameTab() : homeTab();
+    const tabs = [['home', 'Home'], ['games', 'My games'], ['open', 'Open games']];
+    const active = t === 'new' || t === 'game' ? (S.from || 'games') : t;
+    return `<div class="shell"><div class="pad-s">
+      <div class="row sp"><div class="row"><span class="av">${esc(initialsOf(p))}</span><div><b>${esc(p.first_name)} ${esc(p.last_name)}</b><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div></div></div><button class="b" data-a="logout">Log out</button></div>
+      ${S.flash ? `<div class="card ok-card" role="status">${esc(S.flash)}</div>` : ''}
+      ${body}</div>
+      <nav class="tabs" aria-label="Main">${tabs.map(x => `<button data-a="tab" data-t="${x[0]}" aria-current="${active === x[0]}">${x[1]}</button>`).join('')}</nav></div>`;
   },
 
   error: () => `<div class="pad center"><div class="t">Something went wrong</div><div class="my8-14 m">${esc(S.note ? S.note.t : 'Please try again.')}</div><button class="b" data-a="logout">Log out</button></div>`
 };
 
 function render() { $app.innerHTML = (views[S.view] || views.loading)(); }
+
+/* ---------- games ---------- */
+const initialsOf = p => ((p.first_name || '?')[0] + ((p.last_name || '')[0] || '')).toUpperCase();
+const fmtDay = iso => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const fmtTime = iso => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const nm = id => { const p = S.pf[id]; return p ? `${p.first_name} ${p.last_name}` : 'Player'; };
+const ini = id => S.pf[id] ? initialsOf(S.pf[id]) : '?';
+const lv = id => S.pf[id] && S.pf[id].level !== null ? Number(S.pf[id].level).toFixed(2) : '–';
+const members = g => (g.match_players || []).filter(p => p.invite === 'accepted');
+const isMember = g => members(g).some(p => p.user_id === S.uid);
+const future = g => new Date(g.starts_at) > new Date();
+const spots = g => 4 - members(g).length;
+const avgLv = g => { const a = members(g).map(p => S.pf[p.user_id] && S.pf[p.user_id].level).filter(x => x !== null && x !== undefined).map(Number); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
+const TYPE = { friendly: 'Friendly', competitive: 'Competitive' }, EVT = { casual: 'Casual', tournament: 'Tournament', mix: 'Mix', league: 'League' }, GEN = { mixed: 'Mixed', male: 'Men', female: 'Women' };
+const RPC_MSG = {
+  'you have another game at that time': 'You already have a game at that time.',
+  'game is full': 'This game is already full.', 'game not available': 'This game is no longer available.',
+  'you cannot join this game': 'You cannot join this game.', 'already in this game': 'You are already in this game.',
+  'start time must be in the future': 'The game must start in the future.', 'start time is too far away': 'Choose a date within the next year.',
+  'invalid duration': 'Choose a duration between 30 minutes and 4 hours.', 'place is too long': 'The place name is too long.',
+  'set your level first': 'Answer the level questions first.'
+};
+const rpcErr = e => RPC_MSG[(e && e.message) || ''] || 'Something went wrong. Please try again.';
+const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
+
+const GSEL = 'id,created_by,type,starts_at,ends_at,location,is_open,status,event_type,event_name,gender,court,city,event_link,match_players(team,side,user_id,invite)';
+async function loadProfiles(rows) {
+  const ids = [...new Set(rows.flatMap(g => (g.match_players || []).map(p => p.user_id)).concat(rows.map(g => g.created_by)))].filter(id => !S.pf[id]);
+  if (!ids.length) return;
+  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at').in('id', ids);
+  (data || []).forEach(p => { S.pf[p.id] = p; });
+}
+async function loadGames(kind) {
+  S.ld[kind] = true; render();
+  let rows = [], err = null;
+  if (kind === 'mine') {
+    const a = await sb.from('match_players').select('match_id').eq('user_id', S.uid);
+    err = a.error;
+    const ids = (a.data || []).map(x => x.match_id);
+    if (!err && ids.length) {
+      const r = await sb.from('matches').select(GSEL).in('id', ids).neq('status', 'cancelled').order('starts_at', { ascending: true });
+      err = r.error; rows = r.data || [];
+    }
+  } else {
+    const r = await sb.from('matches').select(GSEL).eq('is_open', true).eq('status', 'scheduled').gt('starts_at', new Date().toISOString()).order('starts_at', { ascending: true }).limit(50);
+    err = r.error; rows = r.data || [];
+  }
+  if (!err) await loadProfiles(rows);
+  S.ld[kind] = false;
+  if (err) { S.err = 'We could not load the games. Please try again.'; } else { S.err = null; S[kind] = rows; }
+  render();
+}
+async function loadOne(id) {
+  const r = await sb.from('matches').select(GSEL).eq('id', id).maybeSingle();
+  if (r.error || !r.data) { S.cur = null; S.err = 'This game is not available.'; return render(); }
+  await loadProfiles([r.data]); S.cur = r.data; S.err = null; render();
+}
+function tab(t) {
+  S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null;
+  render();
+  if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open');
+}
+
+const avatars = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].map(s => { const p = members(g).find(x => x.team === t && x.side === s); return p ? `<span class="av" title="${esc(nm(p.user_id))}">${esc(ini(p.user_id))}</span>` : '<span class="av o">+</span>'; })).join('')}</div>`;
+function card(g, from) {
+  const mine = g.created_by === S.uid, a = avgLv(g), f = spots(g);
+  return `<div class="card click" role="button" tabindex="0" data-a="game" data-id="${esc(g.id)}" data-from="${from}">
+    <div class="row sp"><div><b>${mine ? 'Your game' : esc(nm(g.created_by)) + '’s game'}</b><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))}</div></div>
+    <span class="tag">${g.status === 'cancelled' ? 'Cancelled' : f > 0 ? f + ' spot' + (f > 1 ? 's' : '') + ' left' : 'Full'}</span></div>
+    <div class="m mt4">${esc(g.location)}${g.court ? ' · ' + esc(g.court) : ''}${g.city ? ' · ' + esc(g.city) : ''}</div>
+    <div class="row w mt8"><span class="tag">${esc(TYPE[g.type] || g.type)}</span><span class="tag">${esc(EVT[g.event_type] || g.event_type)}</span><span class="tag">${esc(GEN[g.gender] || g.gender)}</span>${a !== null ? `<span class="tag">Level ${a.toFixed(2)}</span>` : ''}</div>
+    <div class="mt8">${avatars(g)}</div></div>`;
+}
+const errEl = () => S.err ? `<div class="card m" role="alert">${esc(S.err)}</div>` : '';
+
+const homeTab = () => { const p = S.profile; return `<div class="card center"><div class="m">Your level</div><div class="level">${Number(p.level).toFixed(2)}</div><div class="m">${lbl(Number(p.level))}</div></div>
+  <div class="row mt12"><button class="big p" data-a="tab" data-t="new">Create a game</button></div>
+  <div class="card"><b>Step 2 of the build.</b><div class="m mt4">You can create games, see open games and join them. Score approvals and chat come next.</div></div>`; };
+
+function gamesTab() {
+  const now = new Date(), l = S.mine;
+  let h = `<div class="row sp mt12"><div class="t">My games</div><button class="b" data-a="tab" data-t="new">New game</button></div>${errEl()}`;
+  if (S.ld.mine && !l) return h + '<p class="m center pad-s">Loading…</p>';
+  if (!l) return h;
+  const up = l.filter(g => new Date(g.ends_at) >= now), past = l.filter(g => new Date(g.ends_at) < now).reverse();
+  h += up.length ? up.map(g => card(g, 'games')).join('') : '<div class="card m">No upcoming games. Create one or join an open game.</div>';
+  if (past.length) h += `<div class="m mt14">Past games</div>` + past.map(g => card(g, 'games')).join('');
+  return h;
+}
+function openTab() {
+  const l = S.open, me = Number(S.profile.level);
+  let h = `<div class="row sp mt12"><div class="t">Open games</div><button class="b" data-a="tab" data-t="open">Refresh</button></div>
+    <div class="row w mt8"><button class="b chip" data-a="flt" data-v="all" aria-pressed="${S.flt === 'all'}">All games</button><button class="b chip" data-a="flt" data-v="near" aria-pressed="${S.flt === 'near'}">Near my level (±0.5)</button></div>${errEl()}`;
+  if (S.ld.open && !l) return h + '<p class="m center pad-s">Loading…</p>';
+  if (!l) return h;
+  const list = l.filter(g => S.flt === 'all' || (avgLv(g) !== null && Math.abs(avgLv(g) - me) <= .5));
+  return h + (list.map(g => card(g, 'open')).join('') || '<div class="card m">No open games match right now.</div>');
+}
+function gameTab() {
+  const g = S.cur;
+  const back = `<button class="b" data-a="tab" data-t="${S.from || 'games'}">← Back</button>`;
+  if (!g) return `<div class="mt12">${back}</div>${errEl() || '<p class="m center pad-s">Loading…</p>'}`;
+  const mem = isMember(g), fut = future(g), f = spots(g), link = safeLink(g.event_link);
+  const cell = (t, s) => { const p = members(g).find(x => x.team === t && x.side === s); return `<div class="cell">${p ? `<span class="av">${esc(ini(p.user_id))}</span><b class="nm">${esc(nm(p.user_id))}</b><span class="m">Level ${esc(lv(p.user_id))}</span>` : '<span class="av o">+</span><span class="m">Open spot</span>'}</div>`; };
+  let act = '';
+  if (g.status === 'cancelled') act = '<div class="m">This game was cancelled.</div>';
+  else if (!mem && g.is_open && fut && f > 0) act = `<button class="big p" data-a="join" data-id="${esc(g.id)}">Join game</button>`;
+  else if (!mem && f === 0) act = '<div class="m">This game is full.</div>';
+  else if (mem && fut) act = S.leaving
+    ? `<div class="m">Leave this game?</div><div class="row mt8"><button class="b" data-a="leave" data-id="${esc(g.id)}">Yes, leave</button><button class="b" data-a="leavecancel">Stay</button></div>`
+    : `<button class="big" data-a="leaveask">Leave game</button>`;
+  return `<div class="mt12">${back}</div>${errEl()}
+    <div class="card"><div class="row sp"><div><b>${g.created_by === S.uid ? 'Your game' : esc(nm(g.created_by)) + '’s game'}</b><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))}</div></div><span class="tag">${f > 0 ? f + ' spot' + (f > 1 ? 's' : '') + ' left' : 'Full'}</span></div>
+    <div class="m mt4">${esc(g.location)}${g.court ? ' · ' + esc(g.court) : ''}${g.city ? ' · ' + esc(g.city) : ''}</div>
+    <div class="row w mt8"><span class="tag">${esc(TYPE[g.type] || g.type)}</span><span class="tag">${esc(EVT[g.event_type] || g.event_type)}</span><span class="tag">${esc(GEN[g.gender] || g.gender)}</span></div>
+    ${g.event_name ? `<div class="mt8">${esc(g.event_name)}</div>` : ''}${link ? `<div class="mt8"><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Event page</a></div>` : ''}</div>
+    <div class="court"><div class="team"><div class="m tl">Team 1</div>${cell(1, 'left')}${cell(1, 'right')}</div><div class="team"><div class="m tl">Team 2</div>${cell(2, 'left')}${cell(2, 'right')}</div></div>
+    <div class="mt12">${act}</div>
+    ${g.type === 'competitive' ? '<div class="m mt12">Competitive games change levels once the result is approved by the other team.</div>' : ''}`;
+}
+function newTab() {
+  const def = new Date(Date.now() + 864e5); def.setMinutes(0, 0, 0); def.setHours(def.getHours() + 1);
+  const pad = n => String(n).padStart(2, '0'), dv = `${def.getFullYear()}-${pad(def.getMonth() + 1)}-${pad(def.getDate())}T${pad(def.getHours())}:00`;
+  const sel = (id, label, opts, v) => `<label class="l" for="${id}">${label}</label><select id="${id}">${opts.map(o => `<option value="${o[0]}"${o[0] === v ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`;
+  return `<form data-f="newgame" novalidate><div class="row sp mt12"><div class="t">New game</div><button type="button" class="b" data-a="tab" data-t="games">Cancel</button></div>
+    ${sel('nt', 'Type', [['friendly', 'Friendly'], ['competitive', 'Competitive (changes levels)']], 'friendly')}
+    <label class="l" for="nd">Date and time</label><input id="nd" type="datetime-local" value="${dv}">
+    ${sel('ndu', 'Duration', [['60', '1 hour'], ['90', '1 hour 30'], ['120', '2 hours']], '90')}
+    ${inp('npl', 'Where (club or place)', 'text', `maxlength="80" value="${esc(S.profile.plays_at === 'No club yet' ? '' : S.profile.plays_at)}"`)}
+    <div class="two">${inp('nco', 'Court (optional)', 'text', 'maxlength="30"')}${inp('nci', 'City', 'text', `maxlength="40" value="${esc(S.profile.city)}"`)}</div>
+    ${sel('net', 'Kind of event', [['casual', 'Casual'], ['tournament', 'Tournament'], ['mix', 'Mix'], ['league', 'League']], 'casual')}
+    ${inp('nen', 'Event name (optional)', 'text', 'maxlength="60"')}
+    ${inp('nli', 'Event link (optional)', 'url', 'maxlength="200" placeholder="https://"')}
+    ${sel('nge', 'Players', [['mixed', 'Mixed'], ['male', 'Men'], ['female', 'Women']], 'mixed')}
+    ${sel('npo', 'Your position', [['1-left', 'Team 1 · left'], ['1-right', 'Team 1 · right'], ['2-left', 'Team 2 · left'], ['2-right', 'Team 2 · right']], '1-left')}
+    <label class="row mt12"><input id="nop" type="checkbox" class="chk" checked><span>Open to other players</span></label>
+    ${msgEl()}<button type="submit" class="big p">Create game</button></form>`;
+}
 
 /* ---------- auth flow ---------- */
 function friendly(err) {
@@ -163,7 +305,23 @@ sb.auth.onAuthStateChange((ev, session) => { setTimeout(() => onAuth(ev, session
 const actions = {
   toentry: () => go('entry'), tosignup: () => go('signup'), toforgot: () => go('forgot'),
   social: () => say(C.SOCIAL_LOGIN ? 'Redirecting…' : 'Google and Apple sign-in are not switched on yet. Please use your email for now.'),
-  logout: async () => { await sb.auth.signOut(); S.uid = null; S.profile = null; go('entry'); },
+  logout: async () => { await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
+  tab: d => tab(d.t),
+  flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
+  game: d => { S.tab = 'game'; S.from = d.from === 'open' ? 'open' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; render(); loadOne(d.id); },
+  leaveask: () => { S.leaving = true; render(); },
+  leavecancel: () => { S.leaving = false; render(); },
+  join: async d => {
+    busy(true); const { error } = await sb.rpc('join_open_match', { mid: d.id }); busy(false);
+    if (error) { S.err = rpcErr(error); return render(); }
+    S.flash = 'You joined the game.'; S.mine = null; await loadOne(d.id);
+  },
+  leave: async d => {
+    busy(true); const { error } = await sb.rpc('leave_match', { mid: d.id }); busy(false);
+    S.leaving = false;
+    if (error) { S.err = rpcErr(error); return render(); }
+    S.mine = null; S.open = null; tab('games'); S.flash = 'You left the game.'; render();
+  },
   ans: d => { keepText(); if (['played', 'classes', 'pro', 'club', 'tour'].includes(d.k)) S.ans[d.k] = d.v; render(); },
   calc: () => { keepText(); if (!['played', 'classes', 'pro', 'club', 'tour'].every(k => S.ans[k])) return say('Answer every question to continue.'); S.step = 'result'; render(); },
   lvback: () => { S.step = 'q'; render(); },
@@ -182,6 +340,26 @@ const actions = {
 function keepText() { ['cw', 'cn'].forEach(k => { const e = document.getElementById(k); if (e) S.ans[k] = e.value.trim().slice(0, 60); }); }
 
 const forms = {
+  newgame: async () => {
+    const d = document.getElementById('nd').value, dur = parseInt(val('ndu'), 10), start = new Date(d);
+    const pl = val('npl'), co = val('nco'), ci = val('nci'), en = val('nen'), li = val('nli'), pos = val('npo').split('-');
+    if (!d || isNaN(start)) return say('Choose the date and time.');
+    if (start <= new Date()) return say('The game must start in the future.');
+    if (!pl || pl.length > 80) return say('Enter where you play.');
+    if (co.length > 30 || ci.length > 40 || en.length > 60) return say('One of the fields is too long.');
+    if (li && !/^https?:\/\//i.test(li)) return say('The link must start with http:// or https://');
+    if (!['friendly', 'competitive'].includes(val('nt')) || ![60, 90, 120].includes(dur)) return say('Check the game type and duration.');
+    busy(true);
+    const { error } = await sb.rpc('create_match', {
+      p_type: val('nt'), p_starts: start.toISOString(), p_ends: new Date(start.getTime() + dur * 60000).toISOString(),
+      p_location: pl, p_link: li, p_open: document.getElementById('nop').checked,
+      p_slots: [{ user_id: S.uid, team: Number(pos[0]), side: pos[1] }],
+      p_event_type: val('net'), p_event_name: en, p_gender: val('nge'), p_court: co, p_city: ci
+    });
+    busy(false);
+    if (error) return say(rpcErr(error));
+    S.mine = null; S.open = null; tab('games'); S.flash = 'Game created.'; render();
+  },
   login: async () => {
     const email = val('em'), pw = document.getElementById('pw').value;
     if (!okEmail(email) || !pw) return say('Enter your email and password.');
@@ -235,6 +413,9 @@ document.addEventListener('click', e => {
   if (!t || S.busy) return;
   const fn = actions[t.dataset.a];
   if (fn) fn(t.dataset);
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.card.click[data-a]')) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('submit', e => {
   e.preventDefault();
