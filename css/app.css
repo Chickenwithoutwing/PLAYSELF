@@ -59,3 +59,10 @@ a{color:var(--text-accent)}
 .bub{max-width:80%;background:var(--surface-1);border:0.5px solid var(--border);border-radius:12px;padding:6px 10px;overflow-wrap:anywhere}
 .msgrow.me .bub{background:var(--bg-accent)}
 .sys{text-align:center;font-style:italic}
+.pbtn{display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;padding:6px 0;flex:1;min-width:0;color:inherit}
+.prow{border-top:0.5px solid var(--border);margin-top:6px;padding-top:4px}
+.block{display:block}
+.big-av{width:72px;height:72px;font-size:26px}
+.level.sm{font-size:40px}
+.pcell{background:none;border:0;color:inherit;width:100%}
+textarea{resize:vertical}
