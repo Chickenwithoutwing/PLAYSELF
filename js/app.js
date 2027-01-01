@@ -5,6 +5,9 @@ const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
 });
 const $app = document.getElementById('app');
+const G = window.PSG || { expired: () => false, wipe() {}, touch() {}, takeNote: () => null, setNote() {} };
+const bootNote = G.takeNote();
+const noteOnce = () => { const n = bootNote && !noteOnce.used ? { t: bootNote, ok: true } : null; noteOnce.used = true; return n; };
 
 /* ---------- helpers ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -279,7 +282,7 @@ const okEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 80;
 
 async function loadProfile() {
   const { data: u } = await sb.auth.getUser();
-  if (!u || !u.user) return go('entry');
+  if (!u || !u.user) return go('entry', noteOnce());
   S.uid = u.user.id;
   const { data, error } = await sb.from('profiles').select('first_name,last_name,plays_at,city,country,level').eq('id', S.uid).maybeSingle();
   if (error || !data) return go('error', { t: 'We could not load your profile.' });
@@ -297,7 +300,7 @@ async function onAuth(ev, session) {
     return loadProfile();
   }
   S.uid = null; S.profile = null;
-  if (['loading', 'home', 'level', 'error'].includes(S.view)) go('entry');
+  if (['loading', 'home', 'level', 'error'].includes(S.view)) go('entry', noteOnce());
 }
 sb.auth.onAuthStateChange((ev, session) => { setTimeout(() => onAuth(ev, session), 0); });  // never await supabase calls inside this callback
 
@@ -423,7 +426,18 @@ document.addEventListener('submit', e => {
   if (fn && !S.busy) fn();
 });
 
+// Idle sign-out: after 2 hours without use, sign out, clear this app's saved data and reload (which also fetches the newest version).
+async function idleCheck() {
+  if (!G.expired()) return;
+  try { await sb.auth.signOut(); } catch (e) { /* offline: the local data is cleared anyway */ }
+  G.wipe(); G.setNote('You were signed out after 2 hours without using PLAYSELF. Please log in again.');
+  location.reload();
+}
+setInterval(idleCheck, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') idleCheck(); });
+window.PSG_BUSY = () => ['level', 'signup', 'forgot', 'recover'].includes(S.view) || S.tab === 'new' || S.busy;
+
 render();
 // If there is no auth event at all (no saved session), fall back to the entry screen.
-sb.auth.getSession().then(({ data }) => { if (!data.session && S.view === 'loading') go('entry'); });
+sb.auth.getSession().then(({ data }) => { if (!data.session && S.view === 'loading') go('entry', noteOnce()); });
 })();
