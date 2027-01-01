@@ -24,7 +24,7 @@ const calc = a => {
 };
 const here = () => location.origin + location.pathname;
 
-const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false };
+const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false, props: null, result: null, delta: null, msgs: [], notes: null, unread: 0, repId: null, chatTimer: null, pollTimer: null, draft: '' };
 
 function go(view, note) { S.view = view; S.note = note || null; render(); }
 function say(t, ok) {            // update the message line without re-rendering (keeps what was typed)
@@ -114,20 +114,26 @@ const views = {
 
   home: () => {
     const p = S.profile, t = S.tab;
-    const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'new' ? newTab() : t === 'game' ? gameTab() : homeTab();
-    const tabs = [['home', 'Home'], ['games', 'My games'], ['open', 'Open games']];
+    const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'alerts' ? alertsTab() : t === 'new' ? newTab() : t === 'game' ? gameTab() : homeTab();
+    const tabs = [['home', 'Home'], ['games', 'My games'], ['open', 'Open'], ['alerts', 'Alerts']];
     const active = t === 'new' || t === 'game' ? (S.from || 'games') : t;
     return `<div class="shell"><div class="pad-s">
       <div class="row sp"><div class="row"><span class="av">${esc(initialsOf(p))}</span><div><b>${esc(p.first_name)} ${esc(p.last_name)}</b><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div></div></div><button class="b" data-a="logout">Log out</button></div>
       ${S.flash ? `<div class="card ok-card" role="status">${esc(S.flash)}</div>` : ''}
       ${body}</div>
-      <nav class="tabs" aria-label="Main">${tabs.map(x => `<button data-a="tab" data-t="${x[0]}" aria-current="${active === x[0]}">${x[1]}</button>`).join('')}</nav></div>`;
+      <nav class="tabs" aria-label="Main">${tabs.map(x => `<button data-a="tab" data-t="${x[0]}" aria-current="${active === x[0]}">${x[1]}${x[0] === 'alerts' && S.unread > 0 ? `<span class="badge">${S.unread > 9 ? '9+' : S.unread}</span>` : ''}</button>`).join('')}</nav></div>`;
   },
 
   error: () => `<div class="pad center"><div class="t">Something went wrong</div><div class="my8-14 m">${esc(S.note ? S.note.t : 'Please try again.')}</div><button class="b" data-a="logout">Log out</button></div>`
 };
 
-function render() { $app.innerHTML = (views[S.view] || views.loading)(); }
+function render() {
+  const c = document.getElementById('cmsg'); if (c) S.draft = c.value;
+  const had = c && document.activeElement === c, list = document.getElementById('chatlist'), top = list ? list.scrollTop : 0, stick = list ? list.scrollHeight - list.scrollTop - list.clientHeight < 60 : true;
+  $app.innerHTML = (views[S.view] || views.loading)();
+  const n = document.getElementById('cmsg'); if (n) { n.value = S.draft || ''; if (had) n.focus(); }
+  const l2 = document.getElementById('chatlist'); if (l2) l2.scrollTop = stick ? l2.scrollHeight : top;
+}
 
 /* ---------- games ---------- */
 const initialsOf = p => ((p.first_name || '?')[0] + ((p.last_name || '')[0] || '')).toUpperCase();
@@ -148,7 +154,13 @@ const RPC_MSG = {
   'you cannot join this game': 'You cannot join this game.', 'already in this game': 'You are already in this game.',
   'start time must be in the future': 'The game must start in the future.', 'start time is too far away': 'Choose a date within the next year.',
   'invalid duration': 'Choose a duration between 30 minutes and 4 hours.', 'place is too long': 'The place name is too long.',
-  'set your level first': 'Answer the level questions first.'
+  'set your level first': 'Answer the level questions first.',
+  'you cannot decide this': 'Only the other team can approve this result.', 'proposal not found': 'This result was already decided.',
+  'match has not ended': 'You can add the result once the game has ended.', 'a result is already waiting for approval': 'A result is already waiting for approval.',
+  'result already recorded': 'The result of this game is already recorded.', 'sets are level': 'The sets cannot be level. One team must win more sets.',
+  'invalid set': 'Check the set scores: 0 to 7, and a set cannot be tied.', 'invalid sets': 'Enter between 1 and 3 sets.',
+  'not enough players': 'At least two players are needed to record a result.', 'only players can propose': 'Only players of this game can do this.',
+  'cannot report': 'You cannot report this message.'
 };
 const rpcErr = e => RPC_MSG[(e && e.message) || ''] || 'Something went wrong. Please try again.';
 const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
@@ -180,15 +192,109 @@ async function loadGames(kind) {
   if (err) { S.err = 'We could not load the games. Please try again.'; } else { S.err = null; S[kind] = rows; }
   render();
 }
-async function loadOne(id) {
+async function loadIds(ids) {
+  ids = [...new Set(ids)].filter(id => id && !S.pf[id]);
+  if (!ids.length) return;
+  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at').in('id', ids);
+  (data || []).forEach(p => { S.pf[p.id] = p; });
+}
+async function loadOne(id, quiet) {
   const r = await sb.from('matches').select(GSEL).eq('id', id).maybeSingle();
   if (r.error || !r.data) { S.cur = null; S.err = 'This game is not available.'; return render(); }
-  await loadProfiles([r.data]); S.cur = r.data; S.err = null; render();
+  const g = r.data; await loadProfiles([g]);
+  const mem = members(g).some(x => x.user_id === S.uid);
+  const [pr, rs, dl, ms] = await Promise.all([
+    sb.from('match_proposals').select('id,team,proposed_by,data').eq('match_id', id).eq('type', 'score').eq('status', 'pending').order('id', { ascending: false }).limit(1),
+    sb.from('match_results').select('sets').eq('match_id', id).maybeSingle(),
+    sb.from('rating_events').select('old_level,new_level').eq('match_id', id).eq('user_id', S.uid).maybeSingle(),
+    mem ? sb.from('match_messages').select('id,user_id,body,created_at').eq('match_id', id).order('created_at', { ascending: false }).limit(100) : Promise.resolve({ data: [] })
+  ]);
+  S.props = (pr.data || [])[0] || null; S.result = rs.data || null; S.delta = dl.data || null;
+  S.msgs = (ms.data || []).slice().reverse();
+  await loadIds(S.msgs.map(m => m.user_id).concat(S.props ? [S.props.proposed_by] : []));
+  if (g.status === 'completed' && S.delta) { const me = await sb.from('profiles').select('level').eq('id', S.uid).maybeSingle(); if (me.data) S.profile.level = me.data.level; }
+  S.cur = g; S.err = quiet ? S.err : null;
+  render(); if (mem) { startChat(); markRead(id); }
 }
-function tab(t) {
-  S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null;
+/* chat */
+const chatHtml = () => S.msgs.length ? S.msgs.map(m => {
+  if (!m.user_id) return `<div class="sys m">${esc(m.body)}</div>`;
+  const mine = m.user_id === S.uid;
+  return `<div class="msgrow${mine ? ' me' : ''}"><div class="bub"><div class="m">${mine ? 'You' : esc(nm(m.user_id))} · ${esc(fmtTime(m.created_at))}</div><div>${esc(m.body)}</div>${!mine ? (S.repId === m.id ? `<div class="m mt4">Report this player? <button class="lk" data-a="repyes" data-id="${m.id}">Yes</button> <button class="lk" data-a="repno">No</button></div>` : `<button class="lk" data-a="rep" data-id="${m.id}">Report</button>`) : ''}</div></div>`;
+}).join('') : '<div class="m center">No messages yet. Say hello.</div>';
+function paintChat(stick) {
+  const el = document.getElementById('chatlist'); if (!el) return;
+  const near = stick || el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+  el.innerHTML = chatHtml(); if (near) el.scrollTop = el.scrollHeight;
+}
+function stopChat() { if (S.chatTimer) { clearInterval(S.chatTimer); S.chatTimer = null; } }
+function startChat() {
+  stopChat();
+  const el = document.getElementById('chatlist'); if (el) el.scrollTop = el.scrollHeight;
+  S.chatTimer = setInterval(pollChat, 6000);
+}
+async function pollChatNow() { const keep = S.tab; if (keep !== 'game' || !S.cur) return; const r = await sb.from('match_messages').select('id,user_id,body,created_at').eq('match_id', S.cur.id).order('created_at', { ascending: false }).limit(100); if (r.error) return; S.msgs = (r.data || []).slice().reverse(); await loadIds(S.msgs.map(m => m.user_id)); paintChat(true); }
+async function pollChat() {
+  if (document.hidden || S.tab !== 'game' || !S.cur) return stopChat();
+  const r = await sb.from('match_messages').select('id,user_id,body,created_at').eq('match_id', S.cur.id).order('created_at', { ascending: false }).limit(100);
+  if (r.error) return;
+  const list = (r.data || []).slice().reverse();
+  const lastOld = S.msgs.length ? S.msgs[S.msgs.length - 1].id : 0, lastNew = list.length ? list[list.length - 1].id : 0;
+  if (lastOld === lastNew && list.length === S.msgs.length) return;
+  S.msgs = list; await loadIds(list.map(m => m.user_id)); paintChat(); markRead(S.cur.id);
+}
+function markRead(id) { sb.from('chat_reads').upsert({ match_id: id, user_id: S.uid, last_read_at: new Date().toISOString() }).then(() => {}); }
+/* alerts */
+async function loadUnread() {
+  if (!S.uid) return;
+  const r = await sb.from('notifications').select('id', { count: 'exact', head: true }).eq('read', false);
+  if (!r.error && typeof r.count === 'number' && r.count !== S.unread) { S.unread = r.count; if (S.view === 'home') render(); }
+}
+async function loadNotes() {
+  const r = await sb.from('notifications').select('id,body,kind,match_id,read,created_at').order('created_at', { ascending: false }).limit(40);
+  if (r.error) { S.err = 'We could not load your alerts.'; } else { S.err = null; S.notes = r.data || []; S.unread = S.notes.filter(n => !n.read).length; }
   render();
-  if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open');
+}
+function startPoll() { if (!S.pollTimer) S.pollTimer = setInterval(() => { if (!document.hidden) loadUnread(); }, 60000); loadUnread(); }
+function alertsTab() {
+  const l = S.notes;
+  let h = `<div class="row sp mt12"><div class="t">Alerts</div><button class="b" data-a="readall">Mark all as read</button></div>${errEl()}`;
+  if (!l) return h + '<p class="m center pad-s">Loading…</p>';
+  return h + (l.map(n => `<div class="card${n.read ? '' : ' unread'}"><div class="row sp"><div class="grow">${n.kind === 'action' && !n.read ? '<span class="tag">Action needed</span> ' : ''}${esc(n.body)}<div class="m mt4">${esc(new Date(n.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div></div>
+    <div class="col">${n.match_id ? `<button class="b" data-a="notegame" data-id="${esc(n.match_id)}" data-n="${n.id}">Open</button>` : ''}<button class="b" data-a="notedel" data-n="${n.id}" aria-label="Dismiss">✕</button></div></div></div>`).join('') || '<div class="card m">No alerts.</div>');
+}
+/* result section */
+const myTeam = g => { const p = members(g).find(x => x.user_id === S.uid); return p ? p.team : null; };
+const setsTxt = s => (s || []).map(x => x[0] + '–' + x[1]).join('  ·  ');
+function resultHtml(g) {
+  const mem = isMember(g); if (g.status === 'cancelled') return '';
+  if (g.status === 'completed') {
+    if (!S.result) return '';
+    const s = S.result.sets || [], sa = s.filter(x => x[0] > x[1]).length, w = sa > s.length - sa ? 1 : 2;
+    return `<div class="card"><b>Result</b><div class="big-score mt8">${esc(setsTxt(s))}</div><div class="m mt4">Team ${w} won.</div>
+      ${S.delta ? `<div class="mt8">Your level: ${Number(S.delta.old_level).toFixed(2)} → <b>${Number(S.delta.new_level).toFixed(2)}</b> <span class="${S.delta.new_level >= S.delta.old_level ? 'up' : 'down'}">(${S.delta.new_level >= S.delta.old_level ? '+' : ''}${(S.delta.new_level - S.delta.old_level).toFixed(2)})</span></div>` : (g.type === 'competitive' ? '<div class="m mt8">Levels only change in competitive games with four PLAYSELF players.</div>' : '')}</div>`;
+  }
+  if (!mem) return '';
+  if (new Date(g.ends_at) > new Date()) return '<div class="card m">You can add the result once the game has ended.</div>';
+  const pr = S.props;
+  if (pr) {
+    const mine = pr.team === myTeam(g);
+    return `<div class="card"><b>Result waiting for approval</b><div class="big-score mt8">${esc(setsTxt(pr.data && pr.data.sets))}</div><div class="m mt4">Proposed by ${esc(nm(pr.proposed_by))}.</div>
+      ${mine ? '<div class="m mt8">The other team has to approve it.</div>' : `<div class="row mt8"><button class="b chip" aria-pressed="true" data-a="decide" data-id="${pr.id}" data-ok="1">Approve</button><button class="b" data-a="decide" data-id="${pr.id}" data-ok="0">Reject</button></div>`}</div>`;
+  }
+  const row = n => `<div class="setrow"><span class="m">Set ${n}</span><input id="s${n}a" type="number" min="0" max="7" inputmode="numeric" aria-label="Set ${n} team 1"><span>–</span><input id="s${n}b" type="number" min="0" max="7" inputmode="numeric" aria-label="Set ${n} team 2"></div>`;
+  return `<form class="card" data-f="score" novalidate><b>Add the result</b><div class="m mt4">Team 1 on the left, Team 2 on the right. The third set is optional. The other team has to approve it.</div>${row(1)}${row(2)}${row(3)}${msgEl()}<button type="submit" class="big p">Send for approval</button></form>`;
+}
+function chatCard(g) {
+  if (!isMember(g) || g.status === 'cancelled') return '';
+  return `<div class="card"><b>Chat</b><div id="chatlist" class="chat">${chatHtml()}</div>
+    <form data-f="chat" class="row mt8" novalidate><input id="cmsg" maxlength="300" placeholder="Message" autocomplete="off" aria-label="Message"><button type="submit" class="b">Send</button></form><div id="cmsgerr" class="msg"></div></div>`;
+}
+
+function tab(t) {
+  stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null;
+  render();
+  if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') loadNotes(); else loadUnread();
 }
 
 const avatars = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].map(s => { const p = members(g).find(x => x.team === t && x.side === s); return p ? `<span class="av" title="${esc(nm(p.user_id))}">${esc(ini(p.user_id))}</span>` : '<span class="av o">+</span>'; })).join('')}</div>`;
@@ -246,7 +352,8 @@ function gameTab() {
     ${g.event_name ? `<div class="mt8">${esc(g.event_name)}</div>` : ''}${link ? `<div class="mt8"><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Event page</a></div>` : ''}</div>
     <div class="court"><div class="team"><div class="m tl">Team 1</div>${cell(1, 'left')}${cell(1, 'right')}</div><div class="team"><div class="m tl">Team 2</div>${cell(2, 'left')}${cell(2, 'right')}</div></div>
     <div class="mt12">${act}</div>
-    ${g.type === 'competitive' ? '<div class="m mt12">Competitive games change levels once the result is approved by the other team.</div>' : ''}`;
+    ${g.type === 'competitive' && g.status === 'scheduled' ? '<div class="m mt12">Competitive games change levels once the result is approved by the other team.</div>' : ''}
+    ${resultHtml(g)}${chatCard(g)}`;
 }
 function newTab() {
   const def = new Date(Date.now() + 864e5); def.setMinutes(0, 0, 0); def.setHours(def.getHours() + 1);
@@ -288,7 +395,7 @@ async function loadProfile() {
   if (error || !data) return go('error', { t: 'We could not load your profile.' });
   S.profile = data;
   if (data.level === null) { S.ans = {}; S.step = 'q'; return go('level'); }
-  go('home');
+  go('home'); startPoll();
 }
 
 async function onAuth(ev, session) {
@@ -308,11 +415,26 @@ sb.auth.onAuthStateChange((ev, session) => { setTimeout(() => onAuth(ev, session
 const actions = {
   toentry: () => go('entry'), tosignup: () => go('signup'), toforgot: () => go('forgot'),
   social: () => say(C.SOCIAL_LOGIN ? 'Redirecting…' : 'Google and Apple sign-in are not switched on yet. Please use your email for now.'),
-  logout: async () => { await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
+  logout: async () => { stopChat(); if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } S.unread = 0; S.notes = null; await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
   tab: d => tab(d.t),
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
-  game: d => { S.tab = 'game'; S.from = d.from === 'open' ? 'open' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; render(); loadOne(d.id); },
+  game: d => { stopChat(); S.tab = 'game'; S.from = d.from === 'open' ? 'open' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; render(); loadOne(d.id); },
   leaveask: () => { S.leaving = true; render(); },
+  decide: async d => {
+    busy(true); const { error } = await sb.rpc('decide_proposal', { pid: Number(d.id), p_ok: d.ok === '1' }); busy(false);
+    if (error) { S.err = rpcErr(error); await loadOne(S.cur.id, true); return; }
+    S.flash = d.ok === '1' ? 'Result approved.' : 'Result rejected.'; await loadOne(S.cur.id);
+  },
+  rep: d => { S.repId = Number(d.id); paintChat(); },
+  repno: () => { S.repId = null; paintChat(); },
+  repyes: async d => {
+    const { error } = await sb.rpc('report_message', { mid: Number(d.id) }); S.repId = null;
+    if (error) { S.err = rpcErr(error); return render(); }
+    S.flash = 'Player reported. They can no longer write in this chat.'; await loadOne(S.cur.id);
+  },
+  readall: async () => { await sb.from('notifications').update({ read: true }).eq('read', false); loadNotes(); },
+  notedel: async d => { await sb.from('notifications').delete().eq('id', Number(d.n)); loadNotes(); },
+  notegame: async d => { await sb.from('notifications').update({ read: true }).eq('id', Number(d.n)); S.tab = 'game'; S.from = 'games'; S.cur = null; S.err = null; S.flash = null; render(); loadOne(d.id); },
   leavecancel: () => { S.leaving = false; render(); },
   join: async d => {
     busy(true); const { error } = await sb.rpc('join_open_match', { mid: d.id }); busy(false);
@@ -343,6 +465,31 @@ const actions = {
 function keepText() { ['cw', 'cn'].forEach(k => { const e = document.getElementById(k); if (e) S.ans[k] = e.value.trim().slice(0, 60); }); }
 
 const forms = {
+  score: async () => {
+    const sets = [];
+    for (const n of [1, 2, 3]) {
+      const a = document.getElementById('s' + n + 'a').value.trim(), b = document.getElementById('s' + n + 'b').value.trim();
+      if (!a && !b) continue;
+      const x = Number(a), y = Number(b);
+      if (a === '' || b === '' || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 7 || y < 0 || y > 7 || x === y) return say(`Check set ${n}: scores from 0 to 7, and a set cannot be tied.`);
+      sets.push([x, y]);
+    }
+    if (!sets.length) return say('Enter the result.');
+    const w1 = sets.filter(s => s[0] > s[1]).length; if (w1 * 2 === sets.length) return say('The sets cannot be level. One team must win more sets.');
+    busy(true); const { error } = await sb.rpc('propose_change', { mid: S.cur.id, p_type: 'score', p_data: { sets } }); busy(false);
+    if (error) return say(rpcErr(error));
+    S.flash = 'Result sent. The other team has to approve it.'; await loadOne(S.cur.id);
+  },
+  chat: async () => {
+    const i = document.getElementById('cmsg'), body = i.value.trim(), e = document.getElementById('cmsgerr');
+    if (!body) return;
+    if (body.length > 300) { e.textContent = 'Messages can have up to 300 characters.'; return; }
+    e.textContent = ''; i.disabled = true;
+    const { error } = await sb.from('match_messages').insert({ match_id: S.cur.id, user_id: S.uid, body });
+    i.disabled = false;
+    if (error) { e.textContent = 'You cannot send messages in this chat.'; return; }
+    i.value = ''; S.draft = ''; i.focus(); await pollChatNow();
+  },
   newgame: async () => {
     const d = document.getElementById('nd').value, dur = parseInt(val('ndu'), 10), start = new Date(d);
     const pl = val('npl'), co = val('nco'), ci = val('nci'), en = val('nen'), li = val('nli'), pos = val('npo').split('-');
