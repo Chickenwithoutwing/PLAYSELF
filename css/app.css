@@ -31,3 +31,18 @@ button:disabled{opacity:.55;cursor:default}
 .av{width:34px;height:34px;border-radius:50%;background:var(--bg-accent);color:var(--text-accent);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex:none}
 .sp{justify-content:space-between}
 .mb20{margin-bottom:20px}.mt4{margin-top:4px}.mt8{margin-top:8px}.mt10{margin-top:10px}.mt12{margin-top:12px}.mt14{margin-top:14px}.my8-14{margin:8px 0 14px}
+.shell{padding-bottom:78px}
+.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;background:var(--surface-2);border-top:0.5px solid var(--border-strong);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;background:none;border:0;padding:14px 4px;font-size:14px;color:var(--text-secondary)}
+.tabs button[aria-current="true"]{color:var(--text-accent);font-weight:600;box-shadow:inset 0 2px 0 var(--text-accent)}
+.av.o{background:transparent;border:1px dashed var(--border-stronger);color:var(--text-muted,var(--text-secondary))}
+.click{cursor:pointer}.click:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--text-accent);outline-offset:2px}
+.ok-card{border-color:var(--text-success);color:var(--text-success);font-size:14px}
+.court{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.team{background:var(--bg-accent);border:0.5px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.tl{font-weight:600}
+.cell{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-height:84px;justify-content:center}
+.nm{font-size:14px;overflow-wrap:anywhere}
+.chk{width:auto;min-height:0;margin:0}
+a{color:var(--text-accent)}
+.t{font-size:22px;font-weight:600}

@@ -20,6 +20,6 @@ Padel app: schedule games, find players at your level. Static site (GitHub Pages
 
 ## Progress
 - [x] Step 1: log-in, sign-up, password reset, level questionnaire
-- [ ] Step 2: games and open games
+- [x] Step 2: games and open games
 - [ ] Step 3: score approvals and chat
 - [ ] Later: photos and videos, competitions, notifications, admin console
