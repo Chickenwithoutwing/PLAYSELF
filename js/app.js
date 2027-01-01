@@ -24,7 +24,7 @@ const calc = a => {
 };
 const here = () => location.origin + location.pathname;
 
-const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false, props: null, result: null, delta: null, msgs: [], notes: null, unread: 0, repId: null, chatTimer: null, pollTimer: null, draft: '' };
+const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false, props: null, result: null, delta: null, msgs: [], notes: null, unread: 0, repId: null, chatTimer: null, pollTimer: null, draft: '', soc: null, sr: null, qtext: '', pv: null, pvd: null, priv: null, prevTab: 'profile', cb: null, inviting: false };
 
 function go(view, note) { S.view = view; S.note = note || null; render(); }
 function say(t, ok) {            // update the message line without re-rendering (keeps what was typed)
@@ -114,9 +114,9 @@ const views = {
 
   home: () => {
     const p = S.profile, t = S.tab;
-    const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'alerts' ? alertsTab() : t === 'new' ? newTab() : t === 'game' ? gameTab() : homeTab();
-    const tabs = [['home', 'Home'], ['games', 'My games'], ['open', 'Open'], ['alerts', 'Alerts']];
-    const active = t === 'new' || t === 'game' ? (S.from || 'games') : t;
+    const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'alerts' ? alertsTab() : t === 'profile' ? profileTab() : t === 'player' ? playerTab() : t === 'new' ? newTab() : t === 'game' ? gameTab() : homeTab();
+    const tabs = [['home', 'Home'], ['games', 'My games'], ['open', 'Open'], ['alerts', 'Alerts'], ['profile', 'Profile']];
+    const active = t === 'new' || t === 'game' ? (S.from || 'games') : t === 'player' ? (S.prevTab === 'games' || S.prevTab === 'open' ? S.prevTab : 'profile') : t;
     return `<div class="shell"><div class="pad-s">
       <div class="row sp"><div class="row"><span class="av">${esc(initialsOf(p))}</span><div><b>${esc(p.first_name)} ${esc(p.last_name)}</b><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div></div></div><button class="b" data-a="logout">Log out</button></div>
       ${S.flash ? `<div class="card ok-card" role="status">${esc(S.flash)}</div>` : ''}
@@ -127,10 +127,21 @@ const views = {
   error: () => `<div class="pad center"><div class="t">Something went wrong</div><div class="my8-14 m">${esc(S.note ? S.note.t : 'Please try again.')}</div><button class="b" data-a="logout">Log out</button></div>`
 };
 
+let lastKey = '';
 function render() {
   const c = document.getElementById('cmsg'); if (c) S.draft = c.value;
   const had = c && document.activeElement === c, list = document.getElementById('chatlist'), top = list ? list.scrollTop : 0, stick = list ? list.scrollHeight - list.scrollTop - list.clientHeight < 60 : true;
+  // keep what the person has typed (never passwords) when the same screen is redrawn, e.g. after data finishes loading
+  const key = S.view + ':' + S.tab, typed = {}, fa = document.activeElement;
+  if (key === lastKey) $app.querySelectorAll('input[id],textarea[id],select[id]').forEach(e => {
+    if (e.type === 'password' || e.id === 'cmsg') return;
+    if (e.type === 'checkbox' ? e.checked !== e.defaultChecked : e.value !== e.defaultValue) typed[e.id] = e.type === 'checkbox' ? e.checked : e.value;
+  });
+  const focusId = fa && fa.id && $app.contains(fa) && fa.type !== 'password' ? fa.id : null, selS = focusId && fa.selectionStart !== undefined ? [fa.selectionStart, fa.selectionEnd] : null;
   $app.innerHTML = (views[S.view] || views.loading)();
+  if (key === lastKey) Object.keys(typed).forEach(id => { const e = document.getElementById(id); if (e) { if (e.type === 'checkbox') e.checked = typed[id]; else e.value = typed[id]; } });
+  if (focusId && key === lastKey) { const e = document.getElementById(focusId); if (e && e.id !== 'cmsg') { e.focus(); try { if (selS) e.setSelectionRange(selS[0], selS[1]); } catch (x) { /* not a text field */ } } }
+  lastKey = key;
   const n = document.getElementById('cmsg'); if (n) { n.value = S.draft || ''; if (had) n.focus(); }
   const l2 = document.getElementById('chatlist'); if (l2) l2.scrollTop = stick ? l2.scrollHeight : top;
 }
@@ -145,7 +156,8 @@ const lv = id => S.pf[id] && S.pf[id].level !== null ? Number(S.pf[id].level).to
 const members = g => (g.match_players || []).filter(p => p.invite === 'accepted');
 const isMember = g => members(g).some(p => p.user_id === S.uid);
 const future = g => new Date(g.starts_at) > new Date();
-const spots = g => 4 - members(g).length;
+const spots = g => 4 - (g.match_players || []).length;
+const pending = g => (g.match_players || []).find(p => p.invite === 'pending' && p.user_id === S.uid);
 const avgLv = g => { const a = members(g).map(p => S.pf[p.user_id] && S.pf[p.user_id].level).filter(x => x !== null && x !== undefined).map(Number); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
 const TYPE = { friendly: 'Friendly', competitive: 'Competitive' }, EVT = { casual: 'Casual', tournament: 'Tournament', mix: 'Mix', league: 'League' }, GEN = { mixed: 'Mixed', male: 'Men', female: 'Women' };
 const RPC_MSG = {
@@ -160,7 +172,12 @@ const RPC_MSG = {
   'result already recorded': 'The result of this game is already recorded.', 'sets are level': 'The sets cannot be level. One team must win more sets.',
   'invalid set': 'Check the set scores: 0 to 7, and a set cannot be tied.', 'invalid sets': 'Enter between 1 and 3 sets.',
   'not enough players': 'At least two players are needed to record a result.', 'only players can propose': 'Only players of this game can do this.',
-  'cannot report': 'You cannot report this message.'
+  'cannot report': 'You cannot report this message.',
+  'you can only invite friends': 'You can only invite your friends.', 'this player has not set a level yet': 'This player has not set a level yet.',
+  'you cannot invite this player': 'You cannot invite this player.', 'only players can invite': 'Only players of this game can invite.',
+  'no invitation': 'This invitation is no longer available.', 'you blocked this player': 'You blocked this player. Unblock them first.',
+  'already requested or friends': 'You already sent a request or are friends.', 'player not found': 'Player not found.', 'no pending request': 'This request is no longer available.',
+  'cannot add yourself': 'You cannot add yourself.'
 };
 const rpcErr = e => RPC_MSG[(e && e.message) || ''] || 'Something went wrong. Please try again.';
 const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
@@ -261,7 +278,7 @@ function alertsTab() {
   let h = `<div class="row sp mt12"><div class="t">Alerts</div><button class="b" data-a="readall">Mark all as read</button></div>${errEl()}`;
   if (!l) return h + '<p class="m center pad-s">Loading…</p>';
   return h + (l.map(n => `<div class="card${n.read ? '' : ' unread'}"><div class="row sp"><div class="grow">${n.kind === 'action' && !n.read ? '<span class="tag">Action needed</span> ' : ''}${esc(n.body)}<div class="m mt4">${esc(new Date(n.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div></div>
-    <div class="col">${n.match_id ? `<button class="b" data-a="notegame" data-id="${esc(n.match_id)}" data-n="${n.id}">Open</button>` : ''}<button class="b" data-a="notedel" data-n="${n.id}" aria-label="Dismiss">✕</button></div></div></div>`).join('') || '<div class="card m">No alerts.</div>');
+    <div class="col">${n.match_id ? `<button class="b" data-a="notegame" data-id="${esc(n.match_id)}" data-n="${n.id}">Open</button>` : n.kind === 'action' ? `<button class="b" data-a="notefriend" data-n="${n.id}">Open</button>` : ''}<button class="b" data-a="notedel" data-n="${n.id}" aria-label="Dismiss">✕</button></div></div></div>`).join('') || '<div class="card m">No alerts.</div>');
 }
 /* result section */
 const myTeam = g => { const p = members(g).find(x => x.user_id === S.uid); return p ? p.team : null; };
@@ -294,7 +311,7 @@ function chatCard(g) {
 function tab(t) {
   stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null;
   render();
-  if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') loadNotes(); else loadUnread();
+  if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') loadNotes(); else if (t === 'profile') { loadSocial(); loadPriv(); } else loadUnread();
 }
 
 const avatars = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].map(s => { const p = members(g).find(x => x.team === t && x.side === s); return p ? `<span class="av" title="${esc(nm(p.user_id))}">${esc(ini(p.user_id))}</span>` : '<span class="av o">+</span>'; })).join('')}</div>`;
@@ -337,14 +354,22 @@ function gameTab() {
   const back = `<button class="b" data-a="tab" data-t="${S.from || 'games'}">← Back</button>`;
   if (!g) return `<div class="mt12">${back}</div>${errEl() || '<p class="m center pad-s">Loading…</p>'}`;
   const mem = isMember(g), fut = future(g), f = spots(g), link = safeLink(g.event_link);
-  const cell = (t, s) => { const p = members(g).find(x => x.team === t && x.side === s); return `<div class="cell">${p ? `<span class="av">${esc(ini(p.user_id))}</span><b class="nm">${esc(nm(p.user_id))}</b><span class="m">Level ${esc(lv(p.user_id))}</span>` : '<span class="av o">+</span><span class="m">Open spot</span>'}</div>`; };
+  const cell = (t, s) => {
+    const all = (g.match_players || []).find(x => x.team === t && x.side === s);
+    if (!all) return '<div class="cell"><span class="av o">+</span><span class="m">Open spot</span></div>';
+    const inv = all.invite === 'pending';
+    return `<button class="cell pcell" data-a="player" data-id="${esc(all.user_id)}"><span class="av${inv ? ' o' : ''}">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="m">${inv ? 'Invited' : 'Level ' + esc(lv(all.user_id))}</span></button>`;
+  };
   let act = '';
+  const inv = pending(g);
   if (g.status === 'cancelled') act = '<div class="m">This game was cancelled.</div>';
+  else if (inv && fut) act = `<div class="card ok-card"><b>You are invited to this game.</b><div class="row mt8"><button class="b chip" aria-pressed="true" data-a="respond" data-id="${esc(g.id)}" data-ok="1">Accept</button><button class="b" data-a="respond" data-id="${esc(g.id)}" data-ok="0">Decline</button></div></div>`;
   else if (!mem && g.is_open && fut && f > 0) act = `<button class="big p" data-a="join" data-id="${esc(g.id)}">Join game</button>`;
   else if (!mem && f === 0) act = '<div class="m">This game is full.</div>';
+  else if (!mem && !g.is_open) act = '<div class="m">This game is not open to other players.</div>';
   else if (mem && fut) act = S.leaving
     ? `<div class="m">Leave this game?</div><div class="row mt8"><button class="b" data-a="leave" data-id="${esc(g.id)}">Yes, leave</button><button class="b" data-a="leavecancel">Stay</button></div>`
-    : `<button class="big" data-a="leaveask">Leave game</button>`;
+    : `${f > 0 ? inviteHtml(g) : ''}<button class="big" data-a="leaveask">Leave game</button>`;
   return `<div class="mt12">${back}</div>${errEl()}
     <div class="card"><div class="row sp"><div><b>${g.created_by === S.uid ? 'Your game' : esc(nm(g.created_by)) + '’s game'}</b><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))}</div></div><span class="tag">${f > 0 ? f + ' spot' + (f > 1 ? 's' : '') + ' left' : 'Full'}</span></div>
     <div class="m mt4">${esc(g.location)}${g.court ? ' · ' + esc(g.court) : ''}${g.city ? ' · ' + esc(g.city) : ''}</div>
@@ -374,6 +399,91 @@ function newTab() {
     ${msgEl()}<button type="submit" class="big p">Create game</button></form>`;
 }
 
+
+/* ---------- profile, friends, blacklist ---------- */
+const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s || '');
+const NOSOC = () => ({ friends: [], inc: [], out: [], bl: [] });
+async function loadSocial() {
+  const [f, b] = await Promise.all([sb.from('friendships').select('user_id,friend_id,status'), sb.from('blacklist').select('blocked_id').eq('user_id', S.uid)]);
+  if (f.error || b.error) { S.err = 'We could not load your friends.'; S.soc = S.soc || NOSOC(); return render(); }
+  const rows = f.data || [];
+  const soc = {
+    friends: rows.filter(r => r.status === 'accepted' && r.user_id === S.uid).map(r => r.friend_id),
+    inc: rows.filter(r => r.status === 'pending' && r.friend_id === S.uid).map(r => r.user_id),
+    out: rows.filter(r => r.status === 'pending' && r.user_id === S.uid).map(r => r.friend_id),
+    bl: (b.data || []).map(r => r.blocked_id)
+  };
+  await loadIds([].concat(soc.friends, soc.inc, soc.out, soc.bl));
+  S.soc = soc; S.err = null; render();
+}
+async function loadPriv() { const r = await sb.from('private_profiles').select('gender').eq('id', S.uid).maybeSingle(); if (!r.error) { S.priv = r.data; render(); } }
+async function refreshProfile() {
+  const r = await sb.from('profiles').select('first_name,last_name,plays_at,city,country,level,bio,hand,side,nationality,club,age').eq('id', S.uid).maybeSingle();
+  if (r.data) { S.profile = r.data; S.pf[S.uid] = Object.assign({}, S.pf[S.uid] || {}, r.data, { id: S.uid }); }
+}
+const rel = id => { const s = S.soc || NOSOC(); return id === S.uid ? 'me' : s.bl.includes(id) ? 'blocked' : s.friends.includes(id) ? 'friend' : s.inc.includes(id) ? 'inc' : s.out.includes(id) ? 'out' : 'none'; };
+const prow = (id, extra) => `<div class="row sp prow"><button class="pbtn" data-a="player" data-id="${esc(id)}"><span class="av">${esc(ini(id))}</span><span class="grow"><b>${esc(nm(id))}</b><span class="m block">Level ${esc(lv(id))}${S.pf[id] && S.pf[id].city ? ' · ' + esc(S.pf[id].city) : ''}</span></span></button>${extra || ''}</div>`;
+const relBtn = id => { const r = rel(id); return r === 'none' ? `<button class="b" data-a="addf" data-id="${esc(id)}">Add friend</button>` : r === 'friend' ? '<span class="m">Friend</span>' : r === 'out' ? '<span class="m">Requested</span>' : r === 'inc' ? `<button class="b" data-a="acceptf" data-id="${esc(id)}">Accept</button>` : r === 'blocked' ? '<span class="m">Blocked</span>' : ''; };
+
+function profileTab() {
+  const p = S.profile, so = S.soc, pr = S.priv;
+  const names = { female: 'Female', male: 'Male', non_binary: 'Non-binary', prefer_not_to_say: 'Prefer not to say' };
+  const sel = (id, label, opts, v) => `<label class="l" for="${id}">${label}</label><select id="${id}">${opts.map(o => `<option value="${o[0]}"${o[0] === (v || '') ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`;
+  let h = `<div class="card center mt12"><span class="av big-av">${esc(initialsOf(p))}</span><div class="t mt8">${esc(p.first_name)} ${esc(p.last_name)}</div><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div>
+    <div class="level sm">${Number(p.level).toFixed(2)}</div><div class="m">${lbl(Number(p.level))}</div>${p.bio ? `<div class="mt8">${esc(p.bio)}</div>` : ''}
+    <div class="row c w mt8">${p.hand ? `<span class="tag">${p.hand === 'left' ? 'Left-handed' : 'Right-handed'}</span>` : ''}${p.side ? `<span class="tag">${{ left: 'Plays left side', right: 'Plays right side', no_preference: 'Either side' }[p.side]}</span>` : ''}${p.nationality ? `<span class="tag">${esc(p.nationality)}</span>` : ''}</div></div>${errEl()}`;
+  h += `<div class="card"><b>Friends</b>`;
+  if (!so) h += '<p class="m">Loading…</p>'; else {
+    if (so.inc.length) h += `<div class="m mt8">Requests</div>` + so.inc.map(id => prow(id, `<div class="col"><button class="b" data-a="acceptf" data-id="${esc(id)}">Accept</button><button class="b" data-a="unf" data-id="${esc(id)}">Decline</button></div>`)).join('');
+    h += so.friends.length ? `<div class="m mt8">Your friends</div>` + so.friends.map(id => prow(id)).join('') : '<div class="m mt8">No friends yet. Search for players below.</div>';
+    if (so.out.length) h += `<div class="m mt8">Waiting for an answer</div>` + so.out.map(id => prow(id, `<button class="b" data-a="unf" data-id="${esc(id)}">Cancel</button>`)).join('');
+  }
+  h += `<form data-f="psearch" class="row mt12" novalidate><input id="pq" maxlength="40" placeholder="Search players by name" value="${esc(S.qtext)}" aria-label="Search players"><button type="submit" class="b">Search</button></form><div id="pqerr" class="msg"></div>`;
+  if (S.sr) h += S.sr.length ? S.sr.map(id => prow(id, relBtn(id))).join('') : '<div class="m mt8">No players found.</div>';
+  h += `</div><div class="card"><b>Blacklist</b><div class="m mt4">Players on your blacklist cannot join your games and cannot send you friend requests.</div>`;
+  h += so && so.bl.length ? so.bl.map(id => prow(id, `<button class="b" data-a="unblock" data-id="${esc(id)}">Unblock</button>`)).join('') : '<div class="m mt8">Nobody blocked.</div>';
+  h += `</div><form class="card" data-f="pedit" novalidate><b>Edit profile</b>
+    <label class="l" for="pbio">About you</label><textarea id="pbio" rows="3" maxlength="240">${esc(p.bio || '')}</textarea>
+    <div class="two">${sel('phand', 'Hand', [['', '—'], ['right', 'Right'], ['left', 'Left']], p.hand)}${sel('pside', 'Side', [['', '—'], ['left', 'Left'], ['right', 'Right'], ['no_preference', 'Either']], p.side)}</div>
+    <div class="two">${inp('pnat', 'Nationality', 'text', `maxlength="30" value="${esc(p.nationality || '')}"`)}${inp('pclub', 'Club you represent', 'text', `maxlength="60" value="${esc(p.club || '')}"`)}</div>
+    ${inp('pplays', 'Where you play', 'text', `maxlength="60" value="${esc(p.plays_at)}"`)}
+    <div class="two">${inp('pcity', 'City', 'text', `maxlength="40" value="${esc(p.city)}"`)}${inp('pcountry', 'Country', 'text', `maxlength="40" value="${esc(p.country)}"`)}</div>
+    <div id="pemsg" class="msg" role="alert"></div><button type="submit" class="big p">Save profile</button></form>
+    <div class="card"><b>Account details</b><div class="m mt4">Your first change to each of these is instant. After that, a change has to be approved by the PLAYSELF team.</div>
+    <form data-f="pname" class="mt8" novalidate><div class="two">${inp('pfn', 'First name (one word)', 'text', `maxlength="30" value="${esc(p.first_name)}"`)}${inp('pln', 'Last name', 'text', `maxlength="30" value="${esc(p.last_name)}"`)}</div><button type="submit" class="b mt8">Change name</button></form>
+    <form data-f="page" class="mt12" novalidate>${inp('pag', 'Age', 'number', `min="13" max="99" inputmode="numeric" value="${esc(p.age || '')}"`)}<button type="submit" class="b mt8">Change age</button></form>
+    <form data-f="pgender" class="mt12" novalidate>${sel('pge', 'Gender', [['female', 'Female'], ['male', 'Male'], ['non_binary', 'Non-binary'], ['prefer_not_to_say', 'Prefer not to say']], pr && pr.gender)}<button type="submit" class="b mt8">Change gender</button></form>
+    <div id="pamsg" class="msg" role="alert"></div></div>
+    <button class="big mt12" data-a="logout">Log out</button>`;
+  return h;
+}
+function playerTab() {
+  const id = S.pv, d = S.pvd, back = `<button class="b" data-a="tab" data-t="${['games', 'open', 'profile'].includes(S.prevTab) ? S.prevTab : 'games'}">← Back</button>`;
+  if (!d) return `<div class="mt12">${back}</div>${errEl() || '<p class="m center pad-s">Loading…</p>'}`;
+  const r = rel(id);
+  const btn = r === 'none' ? `<button class="big p" data-a="addf" data-id="${esc(id)}">Add friend</button>` : r === 'friend' ? `<button class="big" data-a="unf" data-id="${esc(id)}">Remove friend</button>` : r === 'out' ? `<div class="m">Friend request sent.</div>` : r === 'inc' ? `<button class="big p" data-a="acceptf" data-id="${esc(id)}">Accept friend request</button>` : '';
+  const blk = r === 'me' ? '' : r === 'blocked' ? `<button class="big" data-a="unblock" data-id="${esc(id)}">Unblock</button>` : S.cb === id ? `<div class="m mt12">Block ${esc(nm(id))}? They will not be able to join your games.</div><div class="row mt8"><button class="b" data-a="blockyes" data-id="${esc(id)}">Yes, block</button><button class="b" data-a="blockno">Cancel</button></div>` : `<button class="big" data-a="blockask" data-id="${esc(id)}">Block player</button>`;
+  return `<div class="mt12">${back}</div>${errEl()}${S.flash ? '' : ''}<div class="card center"><span class="av big-av">${esc(initialsOf(d))}</span><div class="t mt8">${esc(d.first_name)} ${esc(d.last_name)}</div><div class="m">${esc(d.plays_at)} · ${esc(d.city)}, ${esc(d.country)}</div>
+    <div class="level sm">${d.level === null ? '–' : Number(d.level).toFixed(2)}</div><div class="m">${d.level === null ? '' : lbl(Number(d.level))}</div>${d.bio ? `<div class="mt8">${esc(d.bio)}</div>` : ''}
+    <div class="row c w mt8">${d.hand ? `<span class="tag">${d.hand === 'left' ? 'Left-handed' : 'Right-handed'}</span>` : ''}${d.side ? `<span class="tag">${{ left: 'Plays left side', right: 'Plays right side', no_preference: 'Either side' }[d.side]}</span>` : ''}${d.club ? `<span class="tag">${esc(d.club)}</span>` : ''}${d.nationality ? `<span class="tag">${esc(d.nationality)}</span>` : ''}</div></div>
+    <div class="mt12">${btn}</div><div class="mt8">${blk}</div>`;
+}
+function inviteHtml(g) {
+  if (!S.soc) { loadSocial(); return ''; }
+  if (!S.inviting) return `<button class="big p" data-a="inviteopen">Invite a friend</button>`;
+  const here = new Set((g.match_players || []).map(p => p.user_id)), cand = S.soc.friends.filter(id => !here.has(id));
+  return `<div class="card"><div class="row sp"><b>Invite a friend</b><button class="b" data-a="inviteclose">Close</button></div>${cand.length ? cand.map(id => prow(id, `<button class="b" data-a="invite" data-id="${esc(id)}">Invite</button>`)).join('') : '<div class="m mt8">No friends to invite. Add friends in the Profile tab.</div>'}</div>`;
+}
+const friendDel = id => sb.from('friendships').delete().or(`and(user_id.eq.${S.uid},friend_id.eq.${id}),and(user_id.eq.${id},friend_id.eq.${S.uid})`);
+async function changeField(field, value) {
+  const m = document.getElementById('pamsg');
+  busy(true); const { data, error } = await sb.rpc('change_profile_field', { p_field: field, p_value: value }); busy(false);
+  if (error) { m.className = 'msg'; m.textContent = 'We could not change this. Please check the value and try again.'; return; }
+  if (data === 'applied') { await refreshProfile(); await loadPriv(); S.flash = 'Changed.'; render(); }
+  else { m.className = 'msg ok'; m.textContent = 'Sent to the PLAYSELF team for approval. You will get an alert with the answer.'; }
+}
+async function afterSocial(msg) { S.flash = msg || null; await loadSocial(); }
+
 /* ---------- auth flow ---------- */
 function friendly(err) {
   const m = (err && err.message || '').toLowerCase();
@@ -391,7 +501,7 @@ async function loadProfile() {
   const { data: u } = await sb.auth.getUser();
   if (!u || !u.user) return go('entry', noteOnce());
   S.uid = u.user.id;
-  const { data, error } = await sb.from('profiles').select('first_name,last_name,plays_at,city,country,level').eq('id', S.uid).maybeSingle();
+  const { data, error } = await sb.from('profiles').select('first_name,last_name,plays_at,city,country,level,bio,hand,side,nationality,club,age').eq('id', S.uid).maybeSingle();
   if (error || !data) return go('error', { t: 'We could not load your profile.' });
   S.profile = data;
   if (data.level === null) { S.ans = {}; S.step = 'q'; return go('level'); }
@@ -415,11 +525,54 @@ sb.auth.onAuthStateChange((ev, session) => { setTimeout(() => onAuth(ev, session
 const actions = {
   toentry: () => go('entry'), tosignup: () => go('signup'), toforgot: () => go('forgot'),
   social: () => say(C.SOCIAL_LOGIN ? 'Redirecting…' : 'Google and Apple sign-in are not switched on yet. Please use your email for now.'),
-  logout: async () => { stopChat(); if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } S.unread = 0; S.notes = null; await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
+  logout: async () => { stopChat(); if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } S.unread = 0; S.notes = null; S.soc = null; S.sr = null; S.priv = null; S.pvd = null; await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
   tab: d => tab(d.t),
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
-  game: d => { stopChat(); S.tab = 'game'; S.from = d.from === 'open' ? 'open' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; render(); loadOne(d.id); },
+  game: d => { stopChat(); S.tab = 'game'; S.from = d.from === 'open' ? 'open' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; render(); loadOne(d.id); },
   leaveask: () => { S.leaving = true; render(); },
+  player: async d => {
+    if (!isUuid(d.id)) return;
+    stopChat(); if (S.tab !== 'player') S.prevTab = S.tab === 'game' ? (S.from || 'games') : S.tab;
+    S.tab = 'player'; S.pv = d.id; S.pvd = null; S.err = null; S.flash = null; S.cb = null; render();
+    if (!S.soc) loadSocial();
+    const r = await sb.from('profiles').select('id,first_name,last_name,plays_at,city,country,level,bio,hand,side,nationality,club').eq('id', d.id).maybeSingle();
+    if (r.error || !r.data) { S.err = 'This player is not available.'; return render(); }
+    S.pvd = r.data; S.pf[d.id] = Object.assign({}, S.pf[d.id] || {}, r.data); render();
+  },
+  addf: async d => {
+    if (!isUuid(d.id)) return; busy(true); const { error } = await sb.rpc('request_friend', { p_user: d.id }); busy(false);
+    if (error) { S.err = rpcErr(error); return render(); }
+    await afterSocial('Friend request sent.');
+  },
+  acceptf: async d => {
+    if (!isUuid(d.id)) return; busy(true); const { error } = await sb.rpc('accept_friend', { requester: d.id }); busy(false);
+    if (error) { S.err = rpcErr(error); return render(); }
+    await afterSocial('You are now friends.');
+  },
+  unf: async d => { if (!isUuid(d.id)) return; await friendDel(d.id); await afterSocial(); },
+  blockask: d => { S.cb = d.id; render(); },
+  blockno: () => { S.cb = null; render(); },
+  blockyes: async d => {
+    if (!isUuid(d.id)) return; S.cb = null;
+    const { error } = await sb.from('blacklist').insert({ user_id: S.uid, blocked_id: d.id });
+    if (error && error.code !== '23505') { S.err = 'We could not block this player.'; return render(); }
+    await friendDel(d.id); await afterSocial('Player blocked.');
+  },
+  unblock: async d => { if (!isUuid(d.id)) return; await sb.from('blacklist').delete().eq('user_id', S.uid).eq('blocked_id', d.id); await afterSocial('Player unblocked.'); },
+  inviteopen: () => { S.inviting = true; render(); },
+  inviteclose: () => { S.inviting = false; render(); },
+  invite: async d => {
+    if (!isUuid(d.id)) return; busy(true); const { error } = await sb.rpc('invite_to_match', { mid: S.cur.id, p_user: d.id }); busy(false);
+    S.inviting = false;
+    if (error) { S.err = rpcErr(error); return render(); }
+    S.flash = 'Invitation sent.'; await loadOne(S.cur.id);
+  },
+  respond: async d => {
+    busy(true); const { error } = await sb.rpc('respond_invite', { mid: d.id, p_ok: d.ok === '1' }); busy(false);
+    if (error) { S.err = rpcErr(error); await loadOne(d.id, true); return; }
+    if (d.ok === '1') { S.flash = 'You joined the game.'; S.mine = null; await loadOne(d.id); } else { S.mine = null; tab('games'); S.flash = 'Invitation declined.'; render(); }
+  },
+  notefriend: async d => { await sb.from('notifications').update({ read: true }).eq('id', Number(d.n)); tab('profile'); },
   decide: async d => {
     busy(true); const { error } = await sb.rpc('decide_proposal', { pid: Number(d.id), p_ok: d.ok === '1' }); busy(false);
     if (error) { S.err = rpcErr(error); await loadOne(S.cur.id, true); return; }
@@ -465,6 +618,36 @@ const actions = {
 function keepText() { ['cw', 'cn'].forEach(k => { const e = document.getElementById(k); if (e) S.ans[k] = e.value.trim().slice(0, 60); }); }
 
 const forms = {
+  psearch: async () => {
+    const raw = val('pq'), q = raw.replace(/[^\p{L}\p{N} '-]/gu, '').trim(), e = document.getElementById('pqerr');
+    S.qtext = raw; if (q.length < 2) { e.textContent = 'Type at least 2 letters.'; return; }
+    e.textContent = '';
+    const r = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at').or(`first_name.ilike.*${q}*,last_name.ilike.*${q}*`).neq('id', S.uid).limit(20);
+    if (r.error) { e.textContent = 'Search failed. Please try again.'; return; }
+    (r.data || []).forEach(x => { S.pf[x.id] = Object.assign({}, S.pf[x.id] || {}, x); }); S.sr = (r.data || []).map(x => x.id); render();
+  },
+  pedit: async () => {
+    const v = { bio: val('pbio'), hand: val('phand') || null, side: val('pside') || null, nationality: val('pnat'), club: val('pclub'), plays_at: val('pplays'), city: val('pcity'), country: val('pcountry') };
+    const e = document.getElementById('pemsg'); e.className = 'msg';
+    if (v.bio.length > 240 || v.nationality.length > 30 || v.club.length > 60) { e.textContent = 'One of the fields is too long.'; return; }
+    if (!v.plays_at || v.plays_at.length > 60 || !v.city || v.city.length > 40 || v.country.length < 2 || v.country.length > 40) { e.textContent = 'Fill in where you play, your city and your country.'; return; }
+    busy(true); const { error } = await sb.from('profiles').update(v).eq('id', S.uid); busy(false);
+    if (error) { e.textContent = 'We could not save your profile. Please try again.'; return; }
+    await refreshProfile(); S.flash = 'Profile saved.'; render();
+  },
+  pname: async () => {
+    const f = val('pfn'), l = val('pln'), m = document.getElementById('pamsg'); m.className = 'msg';
+    if (!f || /\s/.test(f) || f.length > 30 || !l || l.length > 30) { m.textContent = 'Enter a one-word first name and a last name.'; return; }
+    if (f === S.profile.first_name && l === S.profile.last_name) { m.textContent = 'That is already your name.'; return; }
+    await changeField('name', f + ' ' + l);
+  },
+  page: async () => {
+    const a = parseInt(val('pag'), 10), m = document.getElementById('pamsg'); m.className = 'msg';
+    if (!(a >= 13 && a <= 99)) { m.textContent = 'Age must be between 13 and 99.'; return; }
+    if (a === S.profile.age) { m.textContent = 'That is already your age.'; return; }
+    await changeField('age', String(a));
+  },
+  pgender: async () => { const g = val('pge'); if (!['female', 'male', 'non_binary', 'prefer_not_to_say'].includes(g)) return; await changeField('gender', g); },
   score: async () => {
     const sets = [];
     for (const n of [1, 2, 3]) {
