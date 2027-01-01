@@ -15,7 +15,7 @@ const calc = a => {
   let l = { few: 1, learn: 2, comp: 3 }[a.played] || 1;
   if (a.classes === 'yes') l += .25;
   if (a.club === 'yes') l += .5;
-  l += { none: 0, beg: 0, low: .5, up: 1, adv: 1.75 }[a.tour] || 0;
+  l += { none: 0, beg: 0, mid: .75, adv: 1.75, pro: 2.5 }[a.tour] || 0;
   if (a.pro === 'yes') l = Math.max(l + 1, 4.5);
   return Math.round(Math.min(5.5, Math.max(.5, l)) * 4) / 4;
 };
@@ -104,7 +104,7 @@ const views = {
       <label class="l">Do you have classes?</label>${q('classes', yn)}${a.classes === 'yes' ? inp('cw', 'Where?', 'text', `maxlength="60" value="${esc(a.cw || '')}"`) : ''}
       <label class="l">Are you a pro player or in the national padel federation?</label>${q('pro', yn)}
       <label class="l">Do you represent any clubs?</label>${q('club', yn)}${a.club === 'yes' ? inp('cn', 'Which club?', 'text', `maxlength="60" value="${esc(a.cn || '')}"`) : ''}
-      <label class="l">At social padel tournaments, what level do you play?</label>${q('tour', [['none', 'I don’t play them'], ['beg', 'Beginners'], ['low', 'Lower intermediate'], ['up', 'Upper intermediate'], ['adv', 'Advanced']])}
+      <label class="l">At social padel tournaments, what level do you play?</label>${q('tour', [['none', 'I don’t play them'], ['beg', 'Beginners'], ['mid', 'Intermediate'], ['adv', 'Advanced'], ['pro', 'Pro']])}
       ${msgEl()}
       <button type="button" class="big p" data-a="calc">Calculate my level</button></div>`;
   },
