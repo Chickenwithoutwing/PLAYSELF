@@ -28,6 +28,7 @@ const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note:
 
 const ICONS = {
   play: 'M8 5v14l11-7z',
+  share: 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
   pencil: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
   userplus: 'M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 8v6M16 11h6',
   logout: 'M9 21H5V3h4M16 17l5-5-5-5M21 12H9',
@@ -454,7 +455,7 @@ function gameTab() {
   const mins = Math.round((new Date(g.ends_at) - new Date(g.starts_at)) / 60000), dur = mins > 0 ? ' (' + (mins >= 60 ? Math.floor(mins / 60) + 'h' + (mins % 60 ? String(mins % 60).padStart(2, '0') : '') : mins + ' min') + ')' : '';
   const win = g.status === 'completed' && S.result ? winnerOf(S.result.sets) : 0;
   const drow = (k, v) => `<div class="dr"><dt>${k}</dt><dd>${v}</dd></div>`;
-  return `<div class="hrow mt12"><div class="row">${back}</div></div><div class="t mt8">Game details</div>${errEl()}
+  return `<div class="hrow mt12"><div class="row">${back}</div>${g.status !== 'cancelled' ? `<button class="ib" data-a="share" aria-label="Share this game" title="Share this game">${ico('share')}</button>` : ''}</div><div class="t mt8">Game details</div>${errEl()}
     <div class="card"><b>Details</b><div class="dgrid"><dl class="drows">
       ${drow('Host', g.created_by === S.uid ? 'You' : esc(nm(g.created_by)))}${drow('Date', esc(fmtDay(g.starts_at)) + ', ' + esc(fmtTime(g.starts_at)) + '–' + esc(fmtTime(g.ends_at)) + '<span class="m dd">' + esc(dur) + '</span>')}
       ${drow('Place', `${g.court ? esc(g.court) + ' · ' : ''}${esc(g.location)}${g.city ? ' · ' + esc(g.city) : ''}`)}
@@ -653,18 +654,19 @@ const ALARMS = [['0', 'No alarm'], ['15', '15 minutes before'], ['60', '1 hour b
 function toolsHtml(g) {
   if (g.status === 'cancelled') return '';
   const mem = isMember(g), fut = future(g), mine = g.created_by === S.uid, live = g.status === 'scheduled', n = members(g).length;
-  let h = `<div class="card"><b>Notifications</b><div class="row w mt8"><button class="b" data-a="copylink">Copy link</button>${mem ? '<button class="b" data-a="ics">Add to calendar</button>' : ''}</div>`;
-  if (mem) h += `<label class="l" for="alm">Calendar alarm</label><select id="alm">${ALARMS.map(a => `<option value="${a[0]}"${a[0] === S.alarm ? ' selected' : ''}>${a[1]}</option>`).join('')}</select>`;
+  let h = '';
+  if (mem) h += `<div class="card"><b>Notifications</b><label class="l" for="alm">Calendar alarm</label><div class="row w alrow"><select id="alm">${ALARMS.map(a => `<option value="${a[0]}"${a[0] === S.alarm ? ' selected' : ''}>${a[1]}</option>`).join('')}</select><button class="b" data-a="ics">Add to calendar</button></div></div>`;
   if (mem && fut && live) {
-    h += '<div class="row w mt12">';
+    h += '<div class="card"><b>Manage game</b><div class="row w mt8">';
     if (n >= 2) h += '<button class="b" data-a="swapmode">Change positions</button>';
     if (n >= 3) h += '<button class="b" data-a="rmmode">Remove a player</button>';
     if (mine) h += '<button class="b" data-a="editopen">Edit game</button>';
     h += '</div>';
     if (mine) h += S.cancelAsk ? '<div class="m mt12">Cancel this game? All the players get an alert.</div><div class="row mt8"><button class="b" data-a="cancelyes">Yes, cancel the game</button><button class="b" data-a="cancelno">Keep it</button></div>' : '<button class="big mt12" data-a="cancelask">Cancel game</button>';
     if (n >= 2) h += '<div class="m mt8">Other players have to approve position changes and removals.</div>';
+    h += '</div>';
   }
-  return h + '<div id="toolmsg" class="msg" role="alert"></div></div>';
+  return h + '<div id="toolmsg" class="msg" role="alert"></div>';
 }
 function editForm(g) {
   const pad = n => String(n).padStart(2, '0'), d = new Date(g.starts_at), dv = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -1118,9 +1120,11 @@ const actions = {
     S.flash = f.error ? 'The refresh did not work. Try again later.' : f.data && f.data.refreshed ? `Refreshed. ${f.data.added} new video${f.data.added === 1 ? '' : 's'}${f.data.failed ? ', ' + f.data.failed + ' channel(s) could not be read' : ''}.` : 'Nothing to refresh.';
     await loadAdmin();
   },
-  copylink: async () => {
+  share: async () => {
     const g = S.cur; if (!g) return; const url = gameLink(g);
-    try { await navigator.clipboard.writeText(url); toolMsg('Link copied.'); } catch (e) { toolMsg(url); }
+    if (navigator.share) { try { await navigator.share({ title: 'PLAYSELF game', text: 'Join my padel game on PLAYSELF', url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); S.flash = 'Link copied.'; } catch (e) { S.flash = url; }
+    render();
   },
   ics: () => { if (S.cur) { S.alarm = ALARMS.some(a => a[0] === val('alm')) ? val('alm') : '0'; downloadIcs(S.cur, S.alarm); toolMsg('Calendar file downloaded.'); } },
   swapmode: () => { S.mode = 'swap'; S.sel = null; render(); },
