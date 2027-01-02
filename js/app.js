@@ -567,7 +567,7 @@ function profileTab() {
     <div id="pamsg" class="msg" role="alert"></div></div>
     <form class="card" data-f="chpw" novalidate><b>Change password</b>${inp('cpw0', 'Current password', 'password', 'autocomplete="current-password" maxlength="128"')}${inp('cpw1', 'New password (8 characters or more)', 'password', 'autocomplete="new-password" maxlength="128"')}${inp('cpw2', 'Repeat the new password', 'password', 'autocomplete="new-password" maxlength="128"')}<div id="pwmsg" class="msg" role="alert"></div><button type="submit" class="b mt8">Change password</button></form>`;
   const ed = h;
-  return top + (pn === 'edit' ? ed : pn === 'friends' ? fr : pn === 'fb' ? helpHtml() : pn === 'trophies' ? (nt ? trophyHtml(S.troph) : '<div class="card"><b>Trophies</b><div class="m mt8">No trophies yet.</div></div>') : '') + hero + info + chartHtml() + rel + `<button class="big mt12" data-a="logout">${ico('logout')} Log out</button>`;
+  return top + (pn === 'edit' ? ed : pn === 'friends' ? fr : pn === 'fb' ? helpHtml() : pn === 'trophies' ? (nt ? trophyHtml(S.troph) : '<div class="card"><b>Trophies</b><div class="m mt8">No trophies yet.</div></div>') : '') + hero + info + chartHtml() + rel + historyHtml() + `<button class="big mt12" data-a="logout">${ico('logout')} Log out</button>`;
 }
 function playerTab() {
   const id = S.pv, d = S.pvd, back = `<button class="b" data-a="tab" data-t="${['games', 'open', 'profile', 'home'].includes(S.prevTab) ? S.prevTab : 'games'}">← Back</button>`;
@@ -832,18 +832,29 @@ async function loadStats() {
   const a = await sb.from('match_players').select('match_id').eq('user_id', S.uid), ids = (a.data || []).map(x => x.match_id);
   const [re, gm, tr] = await Promise.all([
     sb.from('rating_events').select('new_level,matches(starts_at)').eq('user_id', S.uid).order('id', { ascending: true }),
-    ids.length ? sb.from('matches').select('id,starts_at,match_players(user_id,team,invite),match_results(sets)').in('id', ids).eq('status', 'completed').order('starts_at', { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
+    ids.length ? sb.from('matches').select('id,starts_at,location,type,event_type,event_name,match_players(user_id,team,invite),match_results(sets)').in('id', ids).eq('status', 'completed').order('starts_at', { ascending: false }).limit(1000) : Promise.resolve({ data: [] }),
     sb.from('trophies').select('id,text').eq('user_id', S.uid).order('id', { ascending: false })
   ]);
   const pts = (re.data || []).map(x => ({ t: new Date((oneRow(x.matches) || {}).starts_at).getTime(), v: Number(x.new_level) })).filter(x => !isNaN(x.t) && !isNaN(x.v)).sort((p, q) => p.t - q.t);
-  let won = 0, played = 0; const last = [];
+  let won = 0, played = 0; const last = [], hist = [];
   (gm.data || []).forEach(g => {
     const res = oneRow(g.match_results), me = (g.match_players || []).find(p => p.user_id === S.uid && p.invite === 'accepted'); if (!res || !me) return;
     const sets = res.sets || [], sa = wonSets(sets), w = sa > sets.length - sa ? 1 : 2; played++; const win = me.team === w; if (win) won++; if (last.length < 10) last.push(win);
+    hist.push({ id: g.id, at: g.starts_at, loc: g.location, type: g.type, ev: g.event_type, name: g.event_name, win, mine: sets.map(x => [x[me.team - 1], x[2 - me.team]]) });
   });
-  S.stats = { pts, played, won, last }; S.troph = tr.error ? [] : (tr.data || []); render();
+  S.stats = { pts, played, won, last, hist }; S.troph = tr.error ? [] : (tr.data || []); render();
 }
 const RANGES = [['all', 'All'], ['year', 'Year'], ['6m', '6 months'], ['month', 'Month'], ['10d', '10 days']];
+function historyHtml() {
+  const st = S.stats; if (!st) return '';
+  const n = S.gshow || 10, list = (st.hist || []).slice(0, n);
+  const evIco = g => g.ev === 'league' ? `<span title="League">${ico('podium')}</span>` : g.ev === 'tournament' || g.ev === 'mix' ? `<span title="${g.ev === 'mix' ? 'Mixed event' : 'Tournament'}">${ico('cup')}</span>` : '';
+  let h = `<div class="card"><div class="row sp"><b>Games played</b><span class="m">${st.hist.length}</span></div>`;
+  if (!list.length) return h + '<div class="m mt8">No finished games yet.</div></div>';
+  h += list.map(g => `<button class="hrow2" data-a="game" data-id="${esc(g.id)}" data-from="profile"><span class="hw ${g.win ? 'up' : 'down'}">${g.win ? 'W' : 'L'}</span><span class="hm"><b>${esc(fmtDay(g.at))}</b><span class="m">${esc(g.loc)}${g.name ? ' · ' + esc(g.name) : ''}</span></span><span class="hs">${esc(setsTxt(g.mine))}</span><span class="tag evt">${evIco(g)}${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></button>`).join('');
+  if (st.hist.length > n) h += '<button class="b mt8" data-a="gmore">Show more</button>';
+  return h + '</div>';
+}
 function chartHtml() {
   const st = S.stats; if (!st) return '<div class="card"><b>Performance</b><p class="m">Loading…</p></div>';
   const DAY = 864e5, span = { all: Infinity, year: 365 * DAY, '6m': 183 * DAY, month: 30 * DAY, '10d': 10 * DAY }[S.crange] || Infinity, now = Date.now();
@@ -1115,7 +1126,8 @@ const actions = {
   alopen: () => { S.alOpen = true; loadNotes(); },
   alclose: () => { S.alOpen = false; render(); },
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
-  game: d => { stopChat(); S.guesting = false; S.tab = 'game'; S.from = d.from === 'open' ? 'open' : d.from === 'home' ? 'home' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.pend = []; render(); loadOne(d.id); },
+  gmore: () => { S.gshow = (S.gshow || 10) + 10; render(); },
+  game: d => { stopChat(); S.guesting = false; S.tab = 'game'; S.from = d.from === 'open' ? 'open' : d.from === 'home' ? 'home' : d.from === 'profile' ? 'profile' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.pend = []; render(); loadOne(d.id); },
   leaveask: () => { S.leaving = true; render(); },
   player: async d => {
     if (!isUuid(d.id)) return;

@@ -202,3 +202,9 @@ button.pbd[aria-pressed="true"]{border-color:var(--text-accent);border-width:2px
 .likeb{display:inline-flex;align-items:center;gap:6px;min-height:40px}.likeb .ic{width:20px;height:20px}.likeb.on{color:var(--text-accent);border-color:var(--text-accent)}.likeb.on .ic{fill:currentColor;fill-opacity:.25}
 
 .tag.evt{display:inline-flex;align-items:center;gap:5px}.tag.evt .ic{width:14px;height:14px;display:block}.tag.evt>span{display:inline-flex}
+
+.hrow2{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:inherit;text-align:left;cursor:pointer;font:inherit}
+.hrow2 .hw{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none;background:color-mix(in srgb,currentColor 15%,transparent)}
+.hrow2 .hm{display:flex;flex-direction:column;min-width:0;flex:1;font-size:13px}.hrow2 .hm .m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow2 .hs{font-weight:700;font-size:13px;white-space:nowrap}
+@media (max-width:420px){.hrow2{flex-wrap:wrap}.hrow2 .tag{order:5}}
