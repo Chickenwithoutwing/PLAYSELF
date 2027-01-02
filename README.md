@@ -27,3 +27,12 @@ Padel app: schedule games, find players at your level. Static site (GitHub Pages
 - [x] Step 6: competitions (league, tournament, mix, free)
 - [x] Step 7: feedback to the team, coach requests, admin console (needs a row in the `admins` table)
 - [ ] Later: Google and Apple sign-in, fine-tuning
+
+## Step 8 (features from the demo)
+- [x] Edit and cancel a game (creator), change positions and remove a player (approval by the others)
+- [x] Photos and videos need approval from the other team
+- [x] Chats list in Alerts, home feed with likes, score-needed and nearby open games
+- [x] Calendar view, add to calendar (.ics with alarm), shareable game link (`#g=<id>`)
+- [x] Level chart, win stats, trophies; find players by role, city and club
+- [x] Change password; privacy and terms pages (drafts, need a lawyer)
+- [ ] Delete account, Media tab, push/email notifications, Google and Apple sign-in
