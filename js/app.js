@@ -154,6 +154,7 @@ const views = {
     return `<div class="shell"><div class="pad-s">
       ${S.flash ? `<div class="card ok-card" role="status">${esc(S.flash)}</div>` : ''}
       ${body}</div>
+      ${S.alOpen ? alertsPop() : ''}
       <nav class="tabs" aria-label="Main">${tabs.map(x => `<button data-a="tab" data-t="${x[0]}" aria-current="${active === x[0]}">${ico(x[2])}<span>${x[1]}</span></button>`).join('')}</nav></div>`;
   },
 
@@ -328,12 +329,17 @@ async function loadNotes() {
   render();
 }
 function startPoll() { if (!S.pollTimer) S.pollTimer = setInterval(() => { if (!document.hidden) loadUnread(); }, 60000); loadUnread(); }
-function alertsTab() {
-  const l = S.notes;
-  let h = bk('home') + `<div class="row sp mt8"><div class="t">Alerts</div><button class="b" data-a="readall">Mark all as read</button></div>${errEl()}`;
+function alertsList() {
+  const l = S.notes, h = errEl();
   if (!l) return h + '<p class="m center pad-s">Loading…</p>';
   return h + (l.map(n => `<div class="card${n.read ? '' : ' unread'}"><div class="row sp"><div class="grow">${n.kind === 'action' && !n.read ? '<span class="tag">Action needed</span> ' : ''}${esc(n.body)}<div class="m mt4">${esc(new Date(n.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div></div>
     <div class="col">${n.match_id ? `<button class="b" data-a="notegame" data-id="${esc(n.match_id)}" data-n="${n.id}">Open</button>` : n.kind === 'action' ? `<button class="b" data-a="notefriend" data-n="${n.id}">Open</button>` : ''}<button class="b" data-a="notedel" data-n="${n.id}" aria-label="Dismiss">✕</button></div></div></div>`).join('') || '<div class="card m">No alerts.</div>');
+}
+function alertsTab() {
+  return bk('home') + `<div class="row sp mt8"><div class="t">Alerts</div><button class="b" data-a="readall">Mark all as read</button></div>` + alertsList();
+}
+function alertsPop() {
+  return `<div class="pbk" data-a="alclose"></div><div class="pop" role="dialog" aria-modal="true" aria-label="Alerts"><div class="row sp"><div class="t">Alerts</div><div class="row"><button class="b" data-a="readall">Mark all as read</button><button class="b" data-a="alclose" aria-label="Close">✕</button></div></div><div class="mt8">${alertsList()}</div></div>`;
 }
 /* result section */
 const myTeam = g => { const p = members(g).find(x => x.user_id === S.uid); return p ? p.team : null; };
@@ -364,7 +370,7 @@ function chatCard(g) {
 }
 
 function tab(t) {
-  stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.compEdit = null; S.cmDel = null; S.cdel = false; S.replyId = null;
+  S.alOpen = false; stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.compEdit = null; S.cmDel = null; S.cdel = false; S.replyId = null;
   render();
   if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') loadNotes(); else if (t === 'chats') loadChats(); else if (t === 'profile') { loadSocial(); loadPriv(); loadHelp(); loadStats(); }
   else if (t === 'media') { S.ytCur = null; loadMyMedia(); loadYt(); } else if (t === 'compete') loadComps(); else if (t === 'compnew') { if (!S.soc) loadSocial(); } else if (t === 'admin') loadAdmin();
@@ -388,7 +394,7 @@ const avRow = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].m
 const homeTab = () => {
   const now = new Date(), ni = (S.invs || []).length, need = (S.mine || []).filter(g => new Date(g.ends_at) < now && g.status === 'scheduled' && members(g).length >= 2).slice(-3).reverse();
   const unreadChats = (S.chats || []).reduce((a, c) => a + Number(c.unread || 0), 0);
-  return hdr(`<button class="ib" data-a="tab" data-t="profile" aria-label="My profile" title="My profile">${ico('user')}</button><span class="brandt">PLAYSELF</span>`, ib('chats', 'chat', 'All my chats', unreadChats) + ib('alerts', 'bell', 'Notifications', S.unread))
+  return hdr(`<button class="ib" data-a="tab" data-t="profile" aria-label="My profile" title="My profile">${ico('user')}</button><span class="brandt">PLAYSELF</span>`, ib('chats', 'chat', 'All my chats', unreadChats) + `<button class="ib" data-a="alopen" aria-label="Notifications" title="Notifications">${ico('bell')}${S.unread > 0 ? `<span class="ibb">${S.unread > 9 ? '9+' : S.unread}</span>` : ''}</button>`)
     + errEl() + BANNER
     + (ni ? `<div class="card ok-card"><b>You have ${ni} game invitation${ni > 1 ? 's' : ''}.</b><div class="mt8"><button class="b" data-a="tab" data-t="games">See invitations</button></div></div>` : '')
     + need.map(g => `<article class="card click need" data-a="game" data-id="${esc(g.id)}" data-from="home" role="button" tabindex="0"><span class="m warn">Score needed</span><div class="mt8">${avRow(g)}</div><div class="m mt8">${esc(fmtDay(g.starts_at))} · ${esc(g.location)} · open the game to add the score</div></article>`).join('')
@@ -1000,8 +1006,10 @@ sb.auth.onAuthStateChange((ev, session) => { setTimeout(() => onAuth(ev, session
 const actions = {
   toentry: () => go('entry'), tosignup: () => go('signup'), toforgot: () => go('forgot'),
   social: () => say(C.SOCIAL_LOGIN ? 'Redirecting…' : 'Google and Apple sign-in are not switched on yet. Please use your email for now.'),
-  logout: async () => { stopChat(); if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } S.pp = null; S.unread = 0; S.notes = null; S.soc = null; S.sr = null; S.priv = null; S.pvd = null; S.isAdmin = false; S.adm = null; S.comps = null; S.comp = null; S.fb = null; S.coach = null; S.myreq = null; S.invs = []; S.invites = []; S.feed = null; S.chats = null; S.stats = null; S.troph = null; S.ptroph = null; S.pend = []; S.calD = null; await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
+  logout: async () => { stopChat(); if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } S.pp = null; S.alOpen = false; S.unread = 0; S.notes = null; S.soc = null; S.sr = null; S.priv = null; S.pvd = null; S.isAdmin = false; S.adm = null; S.comps = null; S.comp = null; S.fb = null; S.coach = null; S.myreq = null; S.invs = []; S.invites = []; S.feed = null; S.chats = null; S.stats = null; S.troph = null; S.ptroph = null; S.pend = []; S.calD = null; await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
   tab: d => tab(d.t),
+  alopen: () => { S.alOpen = true; loadNotes(); },
+  alclose: () => { S.alOpen = false; render(); },
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
   game: d => { stopChat(); S.tab = 'game'; S.from = d.from === 'open' ? 'open' : d.from === 'home' ? 'home' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.pend = []; render(); loadOne(d.id); },
   leaveask: () => { S.leaving = true; render(); },
@@ -1158,7 +1166,7 @@ const actions = {
   },
   readall: async () => { await sb.from('notifications').update({ read: true }).eq('read', false); loadNotes(); },
   notedel: async d => { await sb.from('notifications').delete().eq('id', Number(d.n)); loadNotes(); },
-  notegame: async d => { await sb.from('notifications').update({ read: true }).eq('id', Number(d.n)); S.tab = 'game'; S.from = 'games'; S.cur = null; S.err = null; S.flash = null; render(); loadOne(d.id); },
+  notegame: async d => { await sb.from('notifications').update({ read: true }).eq('id', Number(d.n)); S.alOpen = false; S.tab = 'game'; S.from = 'games'; S.cur = null; S.err = null; S.flash = null; render(); loadOne(d.id); },
   leavecancel: () => { S.leaving = false; render(); },
   join: async d => {
     busy(true); const { error } = await sb.rpc('join_open_match', { mid: d.id }); busy(false);
@@ -1451,6 +1459,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'fbt' && (FBT.includes(t.value) || t.value === COACHT)) { S.fbt = t.value; render(); }
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.alOpen) { S.alOpen = false; render(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.card.click[data-a]')) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('submit', e => {
