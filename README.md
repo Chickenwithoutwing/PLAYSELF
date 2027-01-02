@@ -55,3 +55,8 @@ Padel app: schedule games, find players at your level. Static site (GitHub Pages
 - Matches inside a competition open a details page (`cmatchTab`); its Event row links back to the competition.
 - A normal game can optionally belong to a competition (`matches.competition_id`, set with `set_match_competition`: the game's creator, who must also be an organizer of that competition). Its Event row then links to the competition, and the competition page lists it under "Games played in PLAYSELF". A game tagged League or Tournament with no link is a competition that is not in the app yet (plain text event name).
 - League points are individual: both players of the winning pair get 3 points; equal points share a position.
+
+## Profile photos
+- Profile > pencil > Profile photo. The picture is cropped square, resized to 320 px and saved as JPEG in the private `avatars` bucket (`<user id>/<uuid>.jpg`, 512 KB limit, JPEG/PNG/WebP only).
+- `profiles.avatar_path` is changed only through the `set_avatar` RPC (users cannot update it directly). Signed URLs (24 h) are created in batches by `signAv()`; `avIn(id)` returns the image or the initials.
+- The `delete-account` edge function (v2) removes the person's avatar files.

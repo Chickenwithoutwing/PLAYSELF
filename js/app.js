@@ -240,11 +240,24 @@ const rpcErr = e => RPC_MSG[(e && e.message) || ''] || 'Something went wrong. Pl
 const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
 
 const GSEL = 'id,created_by,type,starts_at,ends_at,location,is_open,status,event_type,event_name,gender,court,city,event_link,competition_id,match_players(team,side,user_id,invite)';
+const AV_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const avIn = id => { const a = S.avu && S.avu[id], pr = id === S.uid ? S.profile : S.pf[id]; return a && a.u && httpsUrl(a.u) ? `<img class="avi" src="${esc(httpsUrl(a.u))}" alt="">` : esc(pr && pr.first_name ? initialsOf(pr) : '?'); };
+async function signAv(ids) {
+  S.avu = S.avu || {}; const now = Date.now();
+  const need = [...new Set(ids)].filter(id => { const pr = id === S.uid ? S.profile : S.pf[id], a = S.avu[id]; return pr && pr.avatar_path && !(a && a.path === pr.avatar_path && now - a.t < 20 * 3600e3); });
+  if (!need.length) return false;
+  const paths = need.map(id => (id === S.uid ? S.profile : S.pf[id]).avatar_path);
+  const r = await sb.storage.from('avatars').createSignedUrls(paths, 86400); if (r.error || !r.data) return false;
+  const map = {}; r.data.forEach(x => { if (x && x.signedUrl) map[x.path] = x.signedUrl; });
+  need.forEach(id => { const pth = (id === S.uid ? S.profile : S.pf[id]).avatar_path; if (map[pth]) S.avu[id] = { u: map[pth], path: pth, t: now }; });
+  return true;
+}
 async function loadProfiles(rows) {
   const ids = [...new Set(rows.flatMap(g => (g.match_players || []).map(p => p.user_id)).concat(rows.map(g => g.created_by)))].filter(id => !S.pf[id]);
   if (!ids.length) return;
-  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at,deleted_at,guest_of').in('id', ids);
+  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at,deleted_at,guest_of,avatar_path').in('id', ids);
   (data || []).forEach(p => { S.pf[p.id] = p; });
+  signAv(ids).then(ch => { if (ch) render(); });
 }
 async function loadGames(kind) {
   S.ld[kind] = true; render();
@@ -275,8 +288,9 @@ async function loadGames(kind) {
 async function loadIds(ids) {
   ids = [...new Set(ids)].filter(id => id && !S.pf[id]);
   if (!ids.length) return;
-  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at,deleted_at,guest_of').in('id', ids);
+  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at,deleted_at,guest_of,avatar_path').in('id', ids);
   (data || []).forEach(p => { S.pf[p.id] = p; });
+  signAv(ids).then(ch => { if (ch) render(); });
 }
 async function loadOne(id, quiet) {
   const r = await sb.from('matches').select(GSEL).eq('id', id).maybeSingle();
@@ -362,7 +376,7 @@ const winnerOf = sets => { const s = sets || [], sa = s.filter(x => x[0] > x[1])
 function scoreHtml(g) {
   if (g.status !== 'completed' || !S.result) return '';
   const s = S.result.sets || [], w = winnerOf(s);
-  const row = t => { const ps = members(g).filter(x => x.team === t); return `<div class="srow${t === w ? ' win' : ''}"><div class="sav">${ps.map(p => `<span class="av">${esc(ini(p.user_id))}</span>`).join('')}${t === w ? '<span class="wl">Winners</span>' : ''}</div>${s.map(x => `<span class="sc2${x[t - 1] > x[2 - t] ? ' sb' : ''}">${esc(x[t - 1])}</span>`).join('')}</div>`; };
+  const row = t => { const ps = members(g).filter(x => x.team === t); return `<div class="srow${t === w ? ' win' : ''}"><div class="sav">${ps.map(p => `<span class="av">${avIn(p.user_id)}</span>`).join('')}${t === w ? '<span class="wl">Winners</span>' : ''}</div>${s.map(x => `<span class="sc2${x[t - 1] > x[2 - t] ? ' sb' : ''}">${esc(x[t - 1])}</span>`).join('')}</div>`; };
   return `<div class="scorehd m">Score</div>${row(w)}${row(3 - w)}<div class="m center mt8">Team ${w} won.</div>
     <div class="center">${S.delta ? `<div class="mt8">Your level: ${Number(S.delta.old_level).toFixed(2)} → <b>${Number(S.delta.new_level).toFixed(2)}</b> <span class="${S.delta.new_level >= S.delta.old_level ? 'up' : 'down'}">(${S.delta.new_level >= S.delta.old_level ? '+' : ''}${(S.delta.new_level - S.delta.old_level).toFixed(2)})</span></div>` : (g.type === 'competitive' ? '<div class="m mt8">Levels only change in competitive games with four PLAYSELF players.</div>' : '')}</div>`;
 }
@@ -398,7 +412,7 @@ function tab(t) {
   else if (t === 'home') { loadGames('mine'); loadFeed(); loadChats(); loadUnread(); } else loadUnread();
 }
 
-const avatars = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].map(s => { const p = members(g).find(x => x.team === t && x.side === s); return p ? `<span class="av" title="${esc(nm(p.user_id))}">${esc(ini(p.user_id))}</span>` : '<span class="av o">+</span>'; })).join('')}</div>`;
+const avatars = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].map(s => { const p = members(g).find(x => x.team === t && x.side === s); return p ? `<span class="av" title="${esc(nm(p.user_id))}">${avIn(p.user_id)}</span>` : '<span class="av o">+</span>'; })).join('')}</div>`;
 function card(g, from) {
   const mine = g.created_by === S.uid, a = avgLv(g), f = spots(g), d = new Date(g.starts_at);
   return `<div class="card click gc${g.type === 'competitive' ? ' cmp' : ''}" role="button" tabindex="0" data-a="game" data-id="${esc(g.id)}" data-from="${from}">
@@ -411,7 +425,7 @@ function card(g, from) {
 }
 const errEl = () => S.err ? `<div class="card m" role="alert">${esc(S.err)}</div>` : '';
 
-const avRow = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].map(sd => { const p = members(g).find(x => x.team === t && x.side === sd); return p ? `<span class="av" title="${esc(nm(p.user_id))}">${esc(ini(p.user_id))}</span>` : '<span class="av o">+</span>'; })).join('')}</div>`;
+const avRow = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].map(sd => { const p = members(g).find(x => x.team === t && x.side === sd); return p ? `<span class="av" title="${esc(nm(p.user_id))}">${avIn(p.user_id)}</span>` : '<span class="av o">+</span>'; })).join('')}</div>`;
 const homeTab = () => {
   const now = new Date(), ni = (S.invs || []).length, need = (S.mine || []).filter(g => new Date(g.ends_at) < now && g.status === 'scheduled' && members(g).length >= 2).slice(-3).reverse();
   const unreadChats = (S.chats || []).reduce((a, c) => a + Number(c.unread || 0), 0);
@@ -442,9 +456,9 @@ function gameTab() {
   const cell = (t, s) => {
     const all = members(g).find(x => x.team === t && x.side === s);
     if (!all) return '<div class="cell"><span class="av o">+</span><span class="m">Open spot</span></div>';
-    if (gone(all.user_id)) { const gp = S.pf[all.user_id], can = gp && gp.guest_of && mem && fut && g.status === 'scheduled' && (gp.guest_of === S.uid || g.created_by === S.uid); return `<div class="cell pcell"><span class="av o">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b>${can ? `<button class="b" data-a="rmguest" data-id="${esc(all.user_id)}" aria-label="Remove ${esc(nm(all.user_id))}">Remove</button>` : ''}</div>`; }
-    if (S.mode && mem && fut && g.status === 'scheduled' && !(S.mode === 'remove' && all.user_id === S.uid)) return `<button class="cell pcell pick${S.sel === all.user_id ? ' on' : ''}" data-a="pick" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="lvc">${esc(lv(all.user_id))}</span></button>`;
-    return `<button class="cell pcell" data-a="player" data-id="${esc(all.user_id)}" title="${esc(nm(all.user_id))}" aria-label="${esc(nm(all.user_id))}, level ${esc(lv(all.user_id))}"><span class="av">${esc(ini(all.user_id))}</span><span class="lvc">${esc(lv(all.user_id))}</span></button>`;
+    if (gone(all.user_id)) { const gp = S.pf[all.user_id], can = gp && gp.guest_of && mem && fut && g.status === 'scheduled' && (gp.guest_of === S.uid || g.created_by === S.uid); return `<div class="cell pcell"><span class="av o">${avIn(all.user_id)}</span><b class="nm">${esc(nm(all.user_id))}</b>${can ? `<button class="b" data-a="rmguest" data-id="${esc(all.user_id)}" aria-label="Remove ${esc(nm(all.user_id))}">Remove</button>` : ''}</div>`; }
+    if (S.mode && mem && fut && g.status === 'scheduled' && !(S.mode === 'remove' && all.user_id === S.uid)) return `<button class="cell pcell pick${S.sel === all.user_id ? ' on' : ''}" data-a="pick" data-id="${esc(all.user_id)}"><span class="av">${avIn(all.user_id)}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="lvc">${esc(lv(all.user_id))}</span></button>`;
+    return `<button class="cell pcell" data-a="player" data-id="${esc(all.user_id)}" title="${esc(nm(all.user_id))}" aria-label="${esc(nm(all.user_id))}, level ${esc(lv(all.user_id))}"><span class="av">${avIn(all.user_id)}</span><span class="lvc">${esc(lv(all.user_id))}</span></button>`;
   };
   let act = '';
   const inv = pending();
@@ -525,11 +539,11 @@ async function loadSocial() {
 }
 async function loadPriv() { const r = await sb.from('private_profiles').select('gender').eq('id', S.uid).maybeSingle(); if (!r.error) { S.priv = r.data; render(); } }
 async function refreshProfile() {
-  const r = await sb.from('profiles').select('first_name,last_name,plays_at,city,country,level,bio,hand,side,nationality,club,age').eq('id', S.uid).maybeSingle();
-  if (r.data) { S.profile = r.data; S.pf[S.uid] = Object.assign({}, S.pf[S.uid] || {}, r.data, { id: S.uid }); }
+  const r = await sb.from('profiles').select('first_name,last_name,plays_at,city,country,level,bio,hand,side,nationality,club,age,avatar_path').eq('id', S.uid).maybeSingle();
+  if (r.data) { S.profile = r.data; S.pf[S.uid] = Object.assign({}, S.pf[S.uid] || {}, r.data, { id: S.uid }); await signAv([S.uid]); }
 }
 const rel = id => { const s = S.soc || NOSOC(); return id === S.uid ? 'me' : s.bl.includes(id) ? 'blocked' : s.friends.includes(id) ? 'friend' : s.inc.includes(id) ? 'inc' : s.out.includes(id) ? 'out' : 'none'; };
-const prow = (id, extra) => `<div class="row sp prow"><button class="pbtn" data-a="player" data-id="${esc(id)}"><span class="av">${esc(ini(id))}</span><span class="grow"><b>${esc(nm(id))}</b><span class="m block">Level ${esc(lv(id))}${S.pf[id] && S.pf[id].city ? ' · ' + esc(S.pf[id].city) : ''}</span></span></button>${extra || ''}</div>`;
+const prow = (id, extra) => `<div class="row sp prow"><button class="pbtn" data-a="player" data-id="${esc(id)}"><span class="av">${avIn(id)}</span><span class="grow"><b>${esc(nm(id))}</b><span class="m block">Level ${esc(lv(id))}${S.pf[id] && S.pf[id].city ? ' · ' + esc(S.pf[id].city) : ''}</span></span></button>${extra || ''}</div>`;
 const relBtn = id => { const r = rel(id); return r === 'none' ? `<button class="b" data-a="addf" data-id="${esc(id)}">Add friend</button>` : r === 'friend' ? '<span class="m">Friend</span>' : r === 'out' ? '<span class="m">Requested</span>' : r === 'inc' ? `<button class="b" data-a="acceptf" data-id="${esc(id)}">Accept</button>` : r === 'blocked' ? '<span class="m">Blocked</span>' : ''; };
 
 function profileTab() {
@@ -541,7 +555,7 @@ function profileTab() {
   const bd = (n, l, v) => v ? `<button class="pbd" data-a="ppanel" data-v="${v}" aria-pressed="${pn === v}"><b>${n}</b><span>${l}</span></button>` : `<div class="pbd"><b>${n}</b><span>${l}</span></div>`;
   const cv = S.coach && S.coach.verified, det = (l, v) => `<div><div class="m">${l}</div><b>${v ? esc(v) : '—'}</b></div>`;
   let h = hdr(`<button class="b" data-a="tab" data-t="home">← Back</button><span class="t">Profile</span>`, pb('friends', 'userplus', 'Friends and find players') + pb('fb', 'think', 'Feedback or contact the PLAYSELF team')) + errEl();
-  const hero = `<div class="phero"><div class="pg1">${bd(st ? st.played : '…', 'Games')}</div><div class="pg3">${bd(nt, 'Trophies', 'trophies')}</div><div class="pg2"><span class="av pav">${esc(initialsOf(p))}</span></div><div class="pg4">${bd(Number(p.level).toFixed(2), 'Level')}</div><div class="pg6">${bd(nf, 'Friends', 'friends')}</div></div>`;
+  const hero = `<div class="phero"><div class="pg1">${bd(st ? st.played : '…', 'Games')}</div><div class="pg3">${bd(nt, 'Trophies', 'trophies')}</div><div class="pg2"><span class="av pav">${avIn(S.uid)}</span></div><div class="pg4">${bd(Number(p.level).toFixed(2), 'Level')}</div><div class="pg6">${bd(nf, 'Friends', 'friends')}</div></div>`;
   const info = `<div class="center mt12"><div class="t">${esc(p.first_name)} ${esc(p.last_name)}</div><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)} · ${lbl(Number(p.level))}</div>${p.bio ? `<div class="mt8">${esc(p.bio)}</div>` : ''}${cv || S.isAdmin ? `<div class="row c w mt8">${cv ? '<span class="tag">Coach · Verified</span>' : ''}</div>` : ''}</div>
     <div class="card mt12"><div class="row sp"><div><b>Details</b><div class="m mt4">Visible to everyone</div></div>${pb('edit', 'pencil', 'Edit profile')}</div><div class="two mt8">${det('Dominant hand', p.hand ? (p.hand === 'left' ? 'Left' : 'Right') : '')}${det('Preferred side', p.side ? { left: 'Left', right: 'Right', no_preference: 'Either' }[p.side] : '')}${det('City', p.city)}${det('Age', p.age ? String(p.age) : '')}${det('Nationality', p.nationality)}</div>${p.club ? `<div class="m mt8">Club you represent</div><b>${esc(p.club)}</b>` : ''}</div>`;
   const pct = st && st.played ? Math.round(st.won / st.played * 100) : 0, l10 = st ? st.last : [], w10 = l10.filter(Boolean).length;
@@ -570,7 +584,7 @@ function profileTab() {
     <form data-f="pgender" class="mt12" novalidate>${sel('pge', 'Gender', [['female', 'Female'], ['male', 'Male'], ['non_binary', 'Non-binary'], ['prefer_not_to_say', 'Prefer not to say']], pr && pr.gender)}<button type="submit" class="b mt8">Change gender</button></form>
     <div id="pamsg" class="msg" role="alert"></div></div>
     <form class="card" data-f="chpw" novalidate><b>Change password</b>${inp('cpw0', 'Current password', 'password', 'autocomplete="current-password" maxlength="128"')}${inp('cpw1', 'New password (8 characters or more)', 'password', 'autocomplete="new-password" maxlength="128"')}${inp('cpw2', 'Repeat the new password', 'password', 'autocomplete="new-password" maxlength="128"')}<div id="pwmsg" class="msg" role="alert"></div><button type="submit" class="b mt8">Change password</button></form>`;
-  const ed = h;
+  const ed = `<div class="card"><b>Profile photo</b><div class="row mt8"><span class="av big-av">${avIn(S.uid)}</span><div class="col"><label class="b filebtn${S.avup ? ' dis' : ''}">${S.avup ? 'Uploading…' : 'Change photo'}<input class="vh" type="file" accept="image/jpeg,image/png,image/webp" data-avup></label>${p.avatar_path && !S.avup ? '<button class="b" data-a="avrm">Remove photo</button>' : ''}</div></div><div id="avmsg" class="msg" role="alert"></div><div class="m mt4">JPG, PNG or WebP. Everybody in PLAYSELF can see your photo.</div></div>` + h;
   return top + (pn === 'edit' ? ed : pn === 'friends' ? fr : pn === 'fb' ? helpHtml() : pn === 'trophies' ? (nt ? trophyHtml(S.troph) : '<div class="card"><b>Trophies</b><div class="m mt8">No trophies yet.</div></div>') : '') + hero + info + chartHtml() + rel + historyHtml() + `<button class="big mt12" data-a="logout">${ico('logout')} Log out</button>`;
 }
 function playerTab() {
@@ -579,7 +593,7 @@ function playerTab() {
   const r = rel(id);
   const btn = r === 'none' ? `<button class="big p" data-a="addf" data-id="${esc(id)}">Add friend</button>` : r === 'friend' ? `<button class="big" data-a="unf" data-id="${esc(id)}">Remove friend</button>` : r === 'out' ? `<div class="m">Friend request sent.</div>` : r === 'inc' ? `<button class="big p" data-a="acceptf" data-id="${esc(id)}">Accept friend request</button>` : '';
   const blk = r === 'me' ? '' : r === 'blocked' ? `<button class="big" data-a="unblock" data-id="${esc(id)}">Unblock</button>` : S.cb === id ? `<div class="m mt12">Block ${esc(nm(id))}? They will not be able to join your games.</div><div class="row mt8"><button class="b" data-a="blockyes" data-id="${esc(id)}">Yes, block</button><button class="b" data-a="blockno">Cancel</button></div>` : `<button class="big" data-a="blockask" data-id="${esc(id)}">Block player</button>`;
-  return `<div class="mt12">${back}</div>${errEl()}${S.flash ? '' : ''}<div class="card center"><span class="av big-av">${esc(initialsOf(d))}</span><div class="t mt8">${esc(d.first_name)} ${esc(d.last_name)}</div><div class="m">${esc(d.plays_at)} · ${esc(d.city)}, ${esc(d.country)}</div>
+  return `<div class="mt12">${back}</div>${errEl()}${S.flash ? '' : ''}<div class="card center"><span class="av big-av">${avIn(d.id)}</span><div class="t mt8">${esc(d.first_name)} ${esc(d.last_name)}</div><div class="m">${esc(d.plays_at)} · ${esc(d.city)}, ${esc(d.country)}</div>
     <div class="level sm">${d.level === null ? '–' : Number(d.level).toFixed(2)}</div><div class="m">${d.level === null ? '' : lbl(Number(d.level))}</div>${d.bio ? `<div class="mt8">${esc(d.bio)}</div>` : ''}
     <div class="row c w mt8">${d.hand ? `<span class="tag">${d.hand === 'left' ? 'Left-handed' : 'Right-handed'}</span>` : ''}${d.side ? `<span class="tag">${{ left: 'Plays left side', right: 'Plays right side', no_preference: 'Either side' }[d.side]}</span>` : ''}${S.pcoach && S.pcoach.verified ? `<span class="tag">Coach · ${esc(S.pcoach.specialties)} · ${esc(Number(S.pcoach.price_per_hour).toFixed(0))} €/h</span>` : ''}${d.club ? `<span class="tag">${esc(d.club)}</span>` : ''}${d.nationality ? `<span class="tag">${esc(d.nationality)}</span>` : ''}</div></div>
     ${trophyHtml(S.ptroph)}<div class="mt12">${btn}</div><div class="mt8">${blk}</div>`;
@@ -755,7 +769,7 @@ function feedHtml() {
   if (!S.feed.length) return '<article class="card nogames"><span class="m">No games to display from your community</span></article>';
   return S.feed.map(g => {
     const res = oneRow(g.match_results), sets = res ? res.sets || [] : [], sa = wonSets(sets), w = sa > sets.length - sa ? 1 : 2, likes = (g.match_likes || []).length, liked = (g.match_likes || []).some(l => l.user_id === S.uid), dl = (S.fdelta || {})[g.id];
-    const row = t => { const win = w === t, ps = members(g).filter(p => p.team === t); return `<div class="fr n${sets.length}${win ? ' win' : ''}"><div class="frp">${ps.map(p => `<span class="av">${esc(ini(p.user_id))}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`; };
+    const row = t => { const win = w === t, ps = members(g).filter(p => p.team === t); return `<div class="fr n${sets.length}${win ? ' win' : ''}"><div class="frp">${ps.map(p => `<span class="av">${avIn(p.user_id)}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`; };
     return `<article class="card click" data-a="game" data-id="${esc(g.id)}" data-from="home" role="button" tabindex="0"><div class="row sp"><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))} · ${esc(g.location)}</div><span class="tag evt">${g.event_type === 'league' ? `<span title="League" aria-label="League">${ico('podium')}</span>` : g.event_type === 'tournament' || g.event_type === 'mix' ? `<span title="${g.event_type === 'mix' ? 'Mixed event' : 'Tournament'}" aria-label="${g.event_type === 'mix' ? 'Mixed event' : 'Tournament'}">${ico('cup')}</span>` : ''}${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></div>
       <div class="ftbl">${row(1)}${row(2)}</div>${dl !== undefined ? `<div class="m mt8 ${Number(dl) >= 0 ? 'up' : 'down'}">Your level ${Number(dl) >= 0 ? '+' : ''}${Number(dl).toFixed(3)}</div>` : ''}
       <div class="mt8"><button class="b likeb${liked ? ' on' : ''}" data-a="like" data-id="${esc(g.id)}" aria-pressed="${liked}" aria-label="${liked ? 'Remove your like' : 'Like this game'}" title="${liked ? 'Remove your like' : 'Like this game'}">${ico('thumb')}${likes ? '<span>' + likes + '</span>' : ''}</button></div></article>`;
@@ -790,7 +804,7 @@ const FAQ = [
   ['Friends and community', [
     ['How do I add friends?', '<p>Open a player’s profile (tap their picture) and tap <b>Add friend</b>. When they accept, you are friends. Your requests and friends are in your <b>Profile</b>, under the friends icon.</p>'],
     ['What are leagues and tournaments?', '<p>In <b>Calendar</b>, tap the <b>trophy</b>. There you can see every league, tournament and mixed event, also the ones organised by other people, or create your own. Tap a match to see its details, and tap the event name there to go back to the competition. Only the organisers can add players, create games and enter the results. The person who creates a competition can make other players organisers too. Winners get a trophy in their profile.</p>'],
-    ['What can I see in my profile?', '<p>Your level, games played, trophies, friends, your progress chart and how reliable you are. Tap the <b>pencil</b> to change your details.</p>']
+    ['What can I see in my profile?', '<p>Your level, games played, trophies, friends, your progress chart and how reliable you are. Tap the <b>pencil</b> to change your details and to add or change your <b>profile photo</b>. Everybody in PLAYSELF can see it.</p>']
   ]],
   ['Reminders and safety', [
     ['How do I get a reminder for a game?', '<p>Open the game. In the <b>Notifications</b> card choose when you want the alarm (for example 1 hour before) and tap <b>Add to calendar</b>. The game goes into your phone’s calendar with that alarm.</p>'],
@@ -857,7 +871,7 @@ function historyHtml() {
   const evIco = g => g.ev === 'league' ? `<span title="League">${ico('podium')}</span>` : g.ev === 'tournament' || g.ev === 'mix' ? `<span title="${g.ev === 'mix' ? 'Mixed event' : 'Tournament'}">${ico('cup')}</span>` : '';
   let h = `<div class="card"><div class="row sp"><b>Games played</b><span class="m">${st.hist.length}</span></div>`;
   if (!list.length) return h + '<div class="m mt8">No finished games yet.</div></div>';
-  h += list.map(g => { const row = t => { const win = g.w === t, mine = g.team === t; return `<div class="fr n${g.sets.length}${mine ? (g.win ? ' mw' : ' ml') : ''}"><div class="frp">${g.ps.filter(p => p.team === t).map(p => `<span class="av">${esc(ini(p.user_id))}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${g.sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`; };
+  h += list.map(g => { const row = t => { const win = g.w === t, mine = g.team === t; return `<div class="fr n${g.sets.length}${mine ? (g.win ? ' mw' : ' ml') : ''}"><div class="frp">${g.ps.filter(p => p.team === t).map(p => `<span class="av">${avIn(p.user_id)}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${g.sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`; };
     return `<div class="hcard" data-a="game" data-id="${esc(g.id)}" data-from="profile" role="button" tabindex="0"><div class="row sp"><div class="m">${esc(fmtDay(g.at))} · ${esc(g.loc)}${g.name ? ' · ' + esc(g.name) : ''}</div><span class="tag evt">${evIco(g)}${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></div><div class="ftbl">${row(1)}${row(2)}</div></div>`; }).join('');
   if (st.hist.length > n) h += '<button class="b mt8" data-a="gmore">Show more</button>';
   return h + '</div>';
@@ -967,7 +981,7 @@ function compNewTab() {
     <label class="l" for="ck">Type</label><select id="ck">${Object.keys(CK).map(k => `<option value="${k}">${CK[k]}</option>`).join('')}</select>
     <div class="m mt4">${Object.keys(CK).map(k => CK[k] + ': ' + CDESC[k]).join(' ')}</div>
     <div class="card"><b>Players</b><div class="m mt4">You are in automatically. Choose at least 3 friends.</div>
-    ${fr === null ? '<p class="m">Loading…</p>' : fr.length ? fr.map(id => `<label class="row prow"><input type="checkbox" class="chk cf" id="cf-${esc(id)}" data-id="${esc(id)}"><span class="av">${esc(ini(id))}</span><span class="grow"><b>${esc(nm(id))}</b><span class="m block">Level ${esc(lv(id))}</span></span></label>`).join('') : '<div class="m mt8">You have no friends yet. Add friends in the Profile tab first.</div>'}</div>
+    ${fr === null ? '<p class="m">Loading…</p>' : fr.length ? fr.map(id => `<label class="row prow"><input type="checkbox" class="chk cf" id="cf-${esc(id)}" data-id="${esc(id)}"><span class="av">${avIn(id)}</span><span class="grow"><b>${esc(nm(id))}</b><span class="m block">Level ${esc(lv(id))}</span></span></label>`).join('') : '<div class="m mt8">You have no friends yet. Add friends in the Profile tab first.</div>'}</div>
     ${msgEl()}<button type="submit" class="big p">Create competition</button></form>`;
 }
 function cmatchTab() {
@@ -976,9 +990,9 @@ function cmatchTab() {
   const c = cp.c, back = `<button class="b" data-a="comp" data-id="${esc(c.id)}">← Back</button>`;
   const sets = m.sets || [], a = wonSets(sets), win = !sets.length ? 0 : a > sets.length - a ? 1 : 2;
   const ids = (m.team_a || []).concat(m.team_b || []), lvls = ids.filter(id => !gone(id)).map(id => S.pf[id] && S.pf[id].level).filter(x => x !== null && x !== undefined).map(Number);
-  const cell = id => `<div class="cell pcell"><span class="av${gone(id) ? ' o' : ''}" title="${esc(nm(id))}">${esc(ini(id))}</span>${gone(id) ? `<b class="nm">${esc(nm(id))}</b>` : `<span class="lvc">${esc(lv(id))}</span>`}</div>`;
+  const cell = id => `<div class="cell pcell"><span class="av${gone(id) ? ' o' : ''}" title="${esc(nm(id))}">${avIn(id)}</span>${gone(id) ? `<b class="nm">${esc(nm(id))}</b>` : `<span class="lvc">${esc(lv(id))}</span>`}</div>`;
   const team = (ids, t, label) => `<div class="team${win === t ? ' win' : ''}"><div class="m tl">${label}${win === t ? ' · Winner' : ''}</div>${(ids || []).map(cell).join('')}</div>`;
-  const row = (t, team) => `<div class="srow${win === t + 1 ? ' win' : ''}"><div class="sav">${(team || []).map(id => `<span class="av">${esc(ini(id))}</span>`).join('')}${win === t + 1 ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<span class="sc2${x[t] > x[1 - t] ? ' sb' : ''}">${esc(x[t])}</span>`).join('')}</div>`;
+  const row = (t, team) => `<div class="srow${win === t + 1 ? ' win' : ''}"><div class="sav">${(team || []).map(id => `<span class="av">${avIn(id)}</span>`).join('')}${win === t + 1 ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<span class="sc2${x[t] > x[1 - t] ? ' sb' : ''}">${esc(x[t])}</span>`).join('')}</div>`;
   const drow = (k, v) => `<div class="dr"><dt>${k}</dt><dd>${v}</dd></div>`;
   return `<div class="hrow mt12"><div class="row">${back}</div></div><div class="t mt8">Game details</div>${errEl()}
     <div class="card"><b>Details</b><div class="dgrid"><dl class="drows">
@@ -1003,7 +1017,7 @@ function compView() {
       else if (S.cmDel === m.id) ctl = `<div class="m mt8">Remove this match?</div><div class="row mt8"><button class="b" data-a="cmdelyes" data-id="${esc(m.id)}">Yes, remove</button><button class="b" data-a="cmdelno">No</button></div>`;
       else ctl = `<div class="row mt8"><button class="b" data-a="cedit" data-id="${esc(m.id)}">${m.sets ? 'Change result' : 'Add result'}</button><button class="b" data-a="cmdel" data-id="${esc(m.id)}">Remove</button></div>`;
     }
-    const sets = m.sets || [], row = (t, team, win) => `<div class="fr n${sets.length}${win ? ' win' : ''}"><div class="frp">${(team || []).map(id => `<span class="av" title="${esc(nm(id))}">${esc(ini(id))}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t] > x[1 - t] ? ' fw' : ''}">${esc(x[t])}</div>`).join('')}</div>`;
+    const sets = m.sets || [], row = (t, team, win) => `<div class="fr n${sets.length}${win ? ' win' : ''}"><div class="frp">${(team || []).map(id => `<span class="av" title="${esc(nm(id))}">${avIn(id)}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t] > x[1 - t] ? ' fw' : ''}">${esc(x[t])}</div>`).join('')}</div>`;
     return `<div class="card cmc"><div class="cmopen" data-a="cmatch" data-id="${esc(m.id)}" role="button" tabindex="0"><div class="ftbl">${row(0, m.team_a, wa)}${row(1, m.team_b, wb)}</div><div class="m mt8">${esc(teamTxt(m.team_a))} vs ${esc(teamTxt(m.team_b))}${m.sets ? '' : ' · No result yet.'}</div></div>${ctl}</div>`;
   };
   let h = `<div class="mt12">${back}</div>${errEl()}<div class="card"><div class="row sp"><div class="t">${esc(c.name)}</div><span class="tag">${esc(CK[c.kind] || c.kind)}</span></div>
@@ -1023,7 +1037,7 @@ function compView() {
   if ((cp.games || []).length) {
     h += '<div class="m mt14">Games played in PLAYSELF</div>' + cp.games.map(g => {
       const res = oneRow(g.match_results), sets = res ? res.sets || [] : [], w = winnerOf(sets), acc = (g.match_players || []).filter(x => x.invite === 'accepted');
-      const row = t => `<div class="fr n${sets.length}${sets.length && w === t ? ' win' : ''}"><div class="frp">${acc.filter(x => x.team === t).map(x => `<span class="av">${esc(ini(x.user_id))}</span>`).join('')}${sets.length && w === t ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`;
+      const row = t => `<div class="fr n${sets.length}${sets.length && w === t ? ' win' : ''}"><div class="frp">${acc.filter(x => x.team === t).map(x => `<span class="av">${avIn(x.user_id)}</span>`).join('')}${sets.length && w === t ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`;
       return `<div class="card click" role="button" tabindex="0" data-a="game" data-id="${esc(g.id)}" data-from="games"><div class="row sp"><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(g.location)}</div><span class="tag">${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></div><div class="ftbl">${row(1)}${row(2)}</div></div>`;
     }).join('');
   }
@@ -1134,9 +1148,9 @@ async function loadProfile() {
   const { data: u } = await sb.auth.getUser();
   if (!u || !u.user) return go('entry', noteOnce());
   S.uid = u.user.id;
-  const { data, error } = await sb.from('profiles').select('first_name,last_name,plays_at,city,country,level,bio,hand,side,nationality,club,age').eq('id', S.uid).maybeSingle();
+  const { data, error } = await sb.from('profiles').select('first_name,last_name,plays_at,city,country,level,bio,hand,side,nationality,club,age,avatar_path').eq('id', S.uid).maybeSingle();
   if (error || !data) return go('error', { t: 'We could not load your profile.' });
-  S.profile = data;
+  S.profile = data; signAv([S.uid]).then(ch => { if (ch) render(); });
   if (data.level === null) { S.ans = {}; S.step = 'q'; return go('level'); }
   const ad = await sb.rpc('is_admin'); S.isAdmin = ad.data === true;
   go('home'); startPoll(); loadGames('mine'); loadFeed(); loadChats(); openHash();
@@ -1174,6 +1188,12 @@ const actions = {
   cflt: d => { if (d.v === 'all' || d.v === 'mine') { S.cflt = d.v; render(); } },
   cmatch: d => { if (!isUuid(d.id) || !S.comp) return; S.tab = 'cmatch'; S.cmid = d.id; S.err = null; S.flash = null; render(); window.scrollTo(0, 0); },
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
+  avrm: async () => {
+    if (S.avup) return; busy(true); const r = await sb.rpc('set_avatar', { p_path: null }); busy(false);
+    if (r.error) { const m = document.getElementById('avmsg'); if (m) m.textContent = 'We could not remove the photo.'; return; }
+    if (r.data) await sb.storage.from('avatars').remove([r.data]);
+    S.profile.avatar_path = null; if (S.pf[S.uid]) S.pf[S.uid].avatar_path = null; if (S.avu) delete S.avu[S.uid]; S.flash = 'Photo removed.'; render();
+  },
   gmore: async () => { S.gshow = (S.gshow || 10) + 10; const st = S.stats; if (st) await loadIds(st.hist.slice(0, S.gshow).flatMap(g => g.ps.map(p => p.user_id))); render(); },
   game: d => { stopChat(); S.guesting = false; S.tab = 'game'; S.from = d.from === 'open' ? 'open' : d.from === 'home' ? 'home' : d.from === 'profile' ? 'profile' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.pend = []; render(); loadOne(d.id); },
   leaveask: () => { S.leaving = true; render(); },
@@ -1183,9 +1203,9 @@ const actions = {
     S.tab = 'player'; S.pv = d.id; S.pvd = null; S.pcoach = null; S.ptroph = null; S.err = null; S.flash = null; S.cb = null; render();
     sb.from('trophies').select('id,text').eq('user_id', d.id).order('id', { ascending: false }).then(t => { if (!t.error && S.pv === d.id) { S.ptroph = t.data || []; render(); } });
     if (!S.soc) loadSocial();
-    const r = await sb.from('profiles').select('id,first_name,last_name,plays_at,city,country,level,bio,hand,side,nationality,club').eq('id', d.id).maybeSingle();
+    const r = await sb.from('profiles').select('id,first_name,last_name,plays_at,city,country,level,bio,hand,side,nationality,club,avatar_path').eq('id', d.id).maybeSingle();
     if (r.error || !r.data) { S.err = 'This player is not available.'; return render(); }
-    S.pvd = r.data; S.pf[d.id] = Object.assign({}, S.pf[d.id] || {}, r.data); render();
+    S.pvd = r.data; S.pf[d.id] = Object.assign({}, S.pf[d.id] || {}, r.data); render(); signAv([d.id]).then(ch => { if (ch) render(); });
     const cpr = await sb.from('coach_profiles').select('specialties,price_per_hour,verified').eq('user_id', d.id).maybeSingle();
     if (!cpr.error && cpr.data && S.pv === d.id) { S.pcoach = cpr.data; render(); }
   },
@@ -1652,6 +1672,25 @@ document.addEventListener('click', e => {
   const fn = actions[t.dataset.a];
   if (fn) fn(t.dataset);
 });
+async function uploadAvatar(input) {
+  const f = input.files && input.files[0]; input.value = ''; if (!f || S.avup) return;
+  const m = document.getElementById('avmsg'), say2 = t => { if (m) m.textContent = t; };
+  const ext = AV_EXT[f.type]; if (!ext) return say2('Use a JPG, PNG or WebP picture.');
+  if (f.size > 10 * 1048576) return say2('That picture is too big. The limit is 10 MB.');
+  S.avup = true; render();
+  try {
+    const bmp = await createImageBitmap(f), side = Math.min(bmp.width, bmp.height), cv = document.createElement('canvas'); cv.width = cv.height = 320;
+    cv.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 320, 320);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.85)); if (!blob) throw new Error('encode');
+    const path = `${S.uid}/${crypto.randomUUID()}.jpg`, up = await sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+    if (up.error) throw up.error;
+    const r = await sb.rpc('set_avatar', { p_path: path });
+    if (r.error) { await sb.storage.from('avatars').remove([path]); throw r.error; }
+    if (r.data && r.data !== path) await sb.storage.from('avatars').remove([r.data]);
+    S.profile.avatar_path = path; if (S.pf[S.uid]) S.pf[S.uid].avatar_path = path; if (S.avu) delete S.avu[S.uid];
+    await signAv([S.uid]); S.avup = false; S.flash = 'Photo updated.'; render();
+  } catch (e) { S.avup = false; render(); const m2 = document.getElementById('avmsg'); if (m2) m2.textContent = 'We could not use that picture. Please try another one.'; }
+}
 async function uploadFb(input) {
   const f = input.files && input.files[0]; input.value = ''; if (!f || S.fbup) return;
   const ext = FBF_EXT[f.type], m = document.getElementById('fbmsg'), say2 = t => { if (m) m.textContent = t; };
@@ -1667,6 +1706,7 @@ document.addEventListener('change', e => {
   const t = e.target; if (!t.matches) return;
   if (t.matches('input[type=file][data-up]')) uploadMedia(t);
   else if (t.matches('input[type=file][data-fbup]')) uploadFb(t);
+  else if (t.matches('input[type=file][data-avup]')) uploadAvatar(t);
   else if (t.matches('select[data-oth]')) { S.oth = S.oth || {}; S.oth[t.id] = t.value === '__other'; render(); }
   else if (t.id === 'alm') saveAlarm(t.value);
   else if (t.id === 'fbt' && (FBT.includes(t.value) || t.value === COACHT || t.value === DELT)) { S.fbt = t.value; render(); }

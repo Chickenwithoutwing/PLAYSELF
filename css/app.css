@@ -218,3 +218,5 @@ button.pbd[aria-pressed="true"]{border-color:var(--text-accent);border-width:2px
 .tr{grid-template-columns:28px 1fr 28px 28px 28px 40px}
 
 .cmopen{cursor:pointer}.lk{background:none;border:0;padding:0;color:var(--text-accent);text-decoration:underline;font:inherit;font-weight:600;cursor:pointer;text-align:left}
+
+.av{overflow:hidden}.avi{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
