@@ -111,3 +111,6 @@ video{width:100%;max-height:320px;border-radius:12px;background:#000}
 .tag.up{background:color-mix(in srgb,var(--text-success) 15%,transparent);color:var(--text-success)}.tag.down{background:color-mix(in srgb,var(--text-danger) 15%,transparent);color:var(--text-danger)}
 .doc{max-width:680px;margin:0 auto;padding:20px 16px 40px;line-height:1.55}.doc h1{font-size:24px}.doc h2{font-size:18px;margin-top:22px}.doc .draft{background:var(--bg-accent);border-radius:12px;padding:10px 12px;font-size:14px}
 .foot{text-align:center;margin-top:18px;font-size:13px}
+.big .ic{width:20px;height:20px;flex:none}
+.legal{margin:12px 0 0;text-align:center;font-size:12px;line-height:1.45}.legal a{color:var(--text-accent)}
+.orline{display:flex;align-items:center;gap:12px;margin:16px 0 4px;color:var(--text-secondary);font-size:13px}.orline::before,.orline::after{content:"";flex:1;border-top:1px solid var(--border)}

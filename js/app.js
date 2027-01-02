@@ -48,23 +48,32 @@ const msgEl = () => `<div id="msg" class="msg${S.note && S.note.ok ? ' ok' : ''}
 const inp = (id, label, type, attrs = '') => `<div><label class="l" for="${id}">${label}</label><input id="${id}" type="${type}" ${attrs}></div>`;
 const logo = sub => `<div class="mb20 center lgo"><div class="brand"><span class="dot"></span><b>PLAYSELF</b></div>${sub ? `<div class="mt4 m">${sub}</div>` : ''}</div>`;
 
+const BRAND = {
+  google: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-4.9 3.4-8.4z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4l3.8-3z"/><path fill="#EA4335" d="M12 5.4c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 7.4 9 5.4 12 5.4z"/></svg>',
+  microsoft: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F25022" d="M2 2h9.5v9.5H2z"/><path fill="#7FBA00" d="M12.5 2H22v9.5h-9.5z"/><path fill="#00A4EF" d="M2 12.5h9.5V22H2z"/><path fill="#FFB900" d="M12.5 12.5H22V22h-9.5z"/></svg>',
+  apple: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.8-3-.8c-1.5 0-3 .9-3.8 2.3-1.6 2.800-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.800.7 3 .7c1.300 0 2.100-1.1 2.800-2.200.9-1.300 1.300-2.500 1.300-2.600 0 0-2.500-1-2.500-3.900zM14.200 5.800c.6-.8 1.1-1.900.9-3-.9 0-2.100.6-2.700 1.400-.6.700-1.1 1.800-1 2.9 1.1.1 2.200-.5 2.800-1.300z"/></svg>'
+};
+const brand = n => BRAND[n] || '';
+const legalLine = () => '<p class="m legal">By continuing, you accept the <a href="terms.html">Terms of use</a> and the <a href="privacy.html">Privacy notice</a> of PLAYSELF.</p>';
 const views = {
   loading: () => `<p class="m center pad">Loading…</p>`,
 
   entry: () => `<form class="pad" data-f="login" novalidate>${logo('Schedule games and find players at your level.')}
+    <div class="t">Log in</div>
+    <div class="mt10">
+      <button type="button" class="big" data-a="social" data-p="google">${brand('google')}Continue with Google</button>
+      <button type="button" class="big" data-a="social" data-p="microsoft">${brand('microsoft')}Continue with Microsoft</button>
+      <button type="button" class="big" data-a="social" data-p="apple">${brand('apple')}Continue with Apple</button>
+    </div>
+    ${legalLine()}
+    <div class="orline"><span>or</span></div>
     ${inp('em', 'Email', 'email', 'autocomplete="email" maxlength="80"')}
     ${inp('pw', 'Password', 'password', 'autocomplete="current-password" maxlength="128"')}
+    <div class="mt8"><button type="button" class="lk" data-a="toforgot">Forgot password?</button></div>
     ${msgEl()}
     <button type="submit" class="big p">Log in</button>
-    <div class="mt8 center"><button type="button" class="lk" data-a="toforgot">Forgot password?</button></div>
-    <div class="mt10">
-      <button type="button" class="big" data-a="social" data-p="google">Continue with Google</button>
-      <button type="button" class="big" data-a="social" data-p="apple">Continue with Apple</button>
-    </div>
     <div class="rule"></div>
-    <div class="m center">New to PLAYSELF?</div>
-    <button type="button" class="big" data-a="tosignup">Create an account</button>
-    <div class="foot m"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></div>
+    <div class="m center">New to PLAYSELF? <button type="button" class="lk" data-a="tosignup">Join now</button></div>
   </form>`,
 
   signup: () => `<form class="pad-s" data-f="signup" novalidate>
@@ -80,6 +89,7 @@ const views = {
     ${inp('cl', 'Club (optional)', 'text', 'maxlength="60" placeholder="Club where you play"')}
     ${inp('p1', 'Password', 'password', 'maxlength="128" autocomplete="new-password"')}
     <div class="mt4 m">At least 8 characters.</div>
+    ${legalLine()}
     ${msgEl()}
     <button type="submit" class="big p">Create account</button>
   </form>`,
