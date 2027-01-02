@@ -36,3 +36,8 @@ Padel app: schedule games, find players at your level. Static site (GitHub Pages
 - [x] Level chart, win stats, trophies; find players by role, city and club
 - [x] Change password; privacy and terms pages (drafts, need a lawyer)
 - [ ] Delete account, Media tab, push/email notifications, Google and Apple sign-in
+
+## Media (YouTube)
+- Channels are listed in `media_sources` (admin console, Profile > Admin > Video channels).
+- The Supabase Edge Function `media-refresh` reads each channel's public YouTube feed (at most every 6 hours, or when an admin taps Refresh) and saves the 12 newest videos per channel in `media_videos`. Videos that cannot be embedded are listed with a link to YouTube.
+- Videos play in the privacy-friendly player (`youtube-nocookie.com`) only after a tap. CSP allows that one frame host.

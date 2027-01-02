@@ -24,7 +24,7 @@ const calc = a => {
 };
 const here = () => location.origin + location.pathname;
 
-const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false, props: null, result: null, delta: null, msgs: [], notes: null, unread: 0, repId: null, chatTimer: null, pollTimer: null, draft: '', soc: null, sr: null, qtext: '', pv: null, pvd: null, priv: null, prevTab: 'profile', cb: null, inviting: false, media: [], upl: false, comps: null, comp: null, compEdit: null, cmDel: null, cdel: false, invs: [], invites: [], fb: null, myreq: null, coach: null, pcoach: null, isAdmin: false, adm: null, replyId: null, mm: null, pend: [], mode: null, sel: null, editing: false, cancelAsk: false, gview: 'list', calM: null, calD: null, feed: null, chats: null, stats: null, troph: null, ptroph: null, prole: 'all', crange: 'all', alarm: '0', pwform: false };
+const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false, props: null, result: null, delta: null, msgs: [], notes: null, unread: 0, repId: null, chatTimer: null, pollTimer: null, draft: '', soc: null, sr: null, qtext: '', pv: null, pvd: null, priv: null, prevTab: 'profile', cb: null, inviting: false, media: [], upl: false, comps: null, comp: null, compEdit: null, cmDel: null, cdel: false, invs: [], invites: [], fb: null, myreq: null, coach: null, pcoach: null, isAdmin: false, adm: null, replyId: null, mm: null, yt: null, ytCur: null, ytAsked: false, pend: [], mode: null, sel: null, editing: false, cancelAsk: false, gview: 'list', calM: null, calD: null, feed: null, chats: null, stats: null, troph: null, ptroph: null, prole: 'all', crange: 'all', alarm: '0', pwform: false };
 
 const ICONS = {
   play: 'M8 5v14l11-7z',
@@ -355,7 +355,7 @@ function tab(t) {
   stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.compEdit = null; S.cmDel = null; S.cdel = false; S.replyId = null;
   render();
   if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') { loadNotes(); loadChats(); } else if (t === 'profile') { loadSocial(); loadPriv(); loadHelp(); loadStats(); }
-  else if (t === 'media') loadMyMedia(); else if (t === 'compete') loadComps(); else if (t === 'compnew') { if (!S.soc) loadSocial(); } else if (t === 'admin') loadAdmin();
+  else if (t === 'media') { S.ytCur = null; loadMyMedia(); loadYt(); } else if (t === 'compete') loadComps(); else if (t === 'compnew') { if (!S.soc) loadSocial(); } else if (t === 'admin') loadAdmin();
   else if (t === 'home') { loadGames('mine'); loadGames('open'); loadFeed(); loadUnread(); } else loadUnread();
 }
 
@@ -750,8 +750,7 @@ function chartHtml() {
 const trophyHtml = l => l && l.length ? `<div class="card"><b>Trophies</b>${l.map(x => `<div class="mt8">🏆 ${esc(x.text)}</div>`).join('')}</div>` : '';
 
 /* ---------- media tab ---------- */
-const REELS = [['Alejandro Galán', 'alegalan96', '685K'], ['Arturo Coello', 'arturocoello__', '626K'], ['Paquito Navarro', 'navarro_paquito', '602K'], ['Juan Lebrón', 'juanlebronc', '553K'], ['Bea González', 'beagonzalez_padel', '394K']];
-const MVIDS = ['Comunidad de Madrid Premier Padel P1', 'London Premier Padel P1', 'Riyadh Season Premier Padel P1', 'Premier Padel Qatar Major'];
+const YTID = /^[A-Za-z0-9_-]{11}$/;
 async function loadMyMedia() {
   const a = await sb.from('match_players').select('match_id').eq('user_id', S.uid), ids = (a.data || []).map(x => x.match_id).filter(isUuid);
   if (a.error || !ids.length) { S.mm = []; return render(); }
@@ -765,12 +764,28 @@ async function loadMyMedia() {
   }
   S.mm = rows.filter(x => x.url); render();
 }
+async function loadYt() {
+  const r = await sb.from('media_videos').select('video_id,title,published_at,embeddable,media_sources(title)').order('published_at', { ascending: false }).limit(60);
+  S.yt = r.error ? [] : (r.data || []).filter(x => YTID.test(x.video_id)); render();
+  if (S.ytAsked) return; S.ytAsked = true;
+  const f = await sb.functions.invoke('media-refresh', { body: {} });
+  if (!f.error && f.data && f.data.refreshed) { const r2 = await sb.from('media_videos').select('video_id,title,published_at,embeddable,media_sources(title)').order('published_at', { ascending: false }).limit(60); if (!r2.error) { S.yt = (r2.data || []).filter(x => YTID.test(x.video_id)); render(); } }
+}
+function ytCard(v) {
+  const src = oneRow(v.media_sources) || {};
+  return `<button class="vc ytc" data-a="ytplay" data-v="${esc(v.video_id)}"><div class="tl">${ico('play')}<b>${esc(v.title)}</b></div><span class="m">${esc(src.title || 'YouTube')} · ${esc(fmtDay(v.published_at))}</span></button>`;
+}
 function mediaTab() {
-  let h = `<div class="row sp mt12"><div class="t">Media</div><button class="b" data-a="tab" data-t="home">← Back</button></div>
-    <div class="m mt4">Swipe sideways. Cards open Instagram and YouTube in a new tab.</div>
-    <div class="m mt14">Reels</div><div class="hs">${REELS.map(r => `<a class="vc" href="https://www.instagram.com/${encodeURIComponent(r[1])}/reels/" target="_blank" rel="noopener noreferrer"><div class="tl">${ico('play')}<b>${esc(r[0])}</b></div><span class="m">${esc(r[2])} followers</span></a>`).join('')}</div>
-    <div class="m mt14">Match videos</div><div class="hs">${MVIDS.map(v => `<a class="vc" href="https://www.youtube.com/results?search_query=${encodeURIComponent(v + ' highlights')}" target="_blank" rel="noopener noreferrer"><div class="tl">${ico('play')}<b>${esc(v)}</b></div><span class="m">Latest matches on YouTube</span></a>`).join('')}</div>
-    <div class="m mt14">My media</div><div class="m">Photos and videos from the games you played.</div>`;
+  let h = `<div class="row sp mt12"><div class="t">Media</div><button class="b" data-a="tab" data-t="home">← Back</button></div>`;
+  const list = S.yt, emb = (list || []).filter(v => v.embeddable), off = (list || []).filter(v => !v.embeddable), cur = S.ytCur && emb.find(v => v.video_id === S.ytCur);
+  if (cur) h += `<div class="card mt12"><b>${esc(cur.title)}</b><div class="ytwrap mt8"><iframe src="https://www.youtube-nocookie.com/embed/${esc(cur.video_id)}?rel=0&amp;modestbranding=1&amp;playsinline=1" title="${esc(cur.title)}" allow="fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe></div>
+    <div class="m mt8">Playing this video loads content from YouTube.</div><div class="row mt8"><button class="b" data-a="ytclose">Close player</button><a class="b" href="https://www.youtube.com/watch?v=${esc(cur.video_id)}" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div></div>`;
+  h += '<div class="m mt14">Latest padel videos</div>';
+  if (!list) h += '<p class="m center pad-s">Loading…</p>';
+  else if (!emb.length) h += '<div class="card m mt8">No videos yet. They appear here after the first refresh.</div>';
+  else h += `<div class="hs">${emb.map(ytCard).join('')}</div><div class="m">Tap a video to play it here. Nothing from YouTube loads until you do.</div>`;
+  if (off.length) h += `<div class="m mt14">Only on YouTube</div><div class="m">The owners of these videos do not allow playing them in other apps.</div>${off.map(v => `<a class="card ytl" href="https://www.youtube.com/watch?v=${esc(v.video_id)}" target="_blank" rel="noopener noreferrer"><b>${esc(v.title)}</b><span class="m block">${esc((oneRow(v.media_sources) || {}).title || 'YouTube')} · ${esc(fmtDay(v.published_at))} · Opens YouTube</span></a>`).join('')}`;
+  h += '<div class="m mt14">My media</div><div class="m">Photos and videos from the games you played.</div>';
   if (!S.mm) return h + '<p class="m center pad-s">Loading…</p>';
   if (!S.mm.length) return h + '<div class="card m mt8">Photos and videos from your games will show up here.</div>';
   return h + `<div class="hs mt8">${S.mm.map(x => { const mt = oneRow(x.matches) || {}; return `<div class="vc">${x.kind === 'video' ? `<video controls preload="metadata" playsinline src="${esc(x.url)}"></video>` : `<img src="${esc(x.url)}" alt="Game photo" loading="lazy">`}<b>${esc(mt.starts_at ? fmtDay(mt.starts_at) : '')}</b><span class="m">${esc(mt.location || '')}</span></div>`; }).join('')}</div>`;
@@ -897,12 +912,13 @@ function helpHtml() {
 }
 const FLD = { name: 'Name', age: 'Age', gender: 'Gender', birth_date: 'Birth date', coach: 'Coach verification' };
 async function loadAdmin() {
-  const [rq, fb] = await Promise.all([
+  const [rq, fb, ms] = await Promise.all([
     sb.from('change_requests').select('id,user_id,field,old_value,new_value,extra,created_at').eq('status', 'pending').order('created_at', { ascending: true }).limit(50),
-    sb.from('feedback_messages').select('id,user_id,type,body,status,reply,created_at').neq('status', 'closed').order('created_at', { ascending: false }).limit(50)
+    sb.from('feedback_messages').select('id,user_id,type,body,status,reply,created_at').neq('status', 'closed').order('created_at', { ascending: false }).limit(50),
+    sb.from('media_sources').select('id,handle,channel_id,title').order('id', { ascending: true })
   ]);
   if (rq.error || fb.error) { S.err = 'We could not load the admin console.'; S.adm = S.adm || { rq: [], fb: [] }; return render(); }
-  S.adm = { rq: rq.data || [], fb: fb.data || [] }; await loadIds(S.adm.rq.map(r => r.user_id).concat(S.adm.fb.map(f => f.user_id))); S.err = null; render();
+  S.adm = { rq: rq.data || [], fb: fb.data || [], ms: ms.error ? [] : (ms.data || []) }; await loadIds(S.adm.rq.map(r => r.user_id).concat(S.adm.fb.map(f => f.user_id))); S.err = null; render();
 }
 function adminTab() {
   const back = `<button class="b" data-a="tab" data-t="profile">← Back</button>`, a = S.adm;
@@ -916,6 +932,8 @@ function adminTab() {
   h += a.fb.map(f => `<div class="card"><div class="row sp"><b>${esc(nm(f.user_id))}</b><span class="tag">${esc(f.type)}</span></div><div class="mt8">${esc(f.body)}</div>${f.reply ? `<div class="reply mt8"><b>Reply:</b> ${esc(f.reply)}</div>` : ''}
     ${S.replyId === f.id ? `<form data-f="fbreply" class="mt8" novalidate><textarea id="rtext" rows="3" maxlength="500" aria-label="Reply"></textarea>${msgEl()}<div class="row mt8"><button type="submit" class="b chip" aria-pressed="true">Send reply</button><button type="button" class="b" data-a="freplyno">Cancel</button></div></form>`
       : `<div class="row mt8"><button class="b" data-a="freply" data-id="${f.id}">Reply</button><button class="b" data-a="fclose" data-id="${f.id}">Close</button></div>`}</div>`).join('') || '<div class="card m">No open messages.</div>';
+  h += `<div class="m mt14">Video channels (${a.ms.length})</div>` + a.ms.map(x => `<div class="card"><div class="row sp"><div class="grow"><b>${esc(x.title || (x.handle ? '@' + x.handle : 'Channel'))}</b><div class="m">${esc(x.handle ? '@' + x.handle : x.channel_id)}${x.channel_id ? '' : ' · not loaded yet'}</div></div><button class="b" data-a="mrm" data-id="${x.id}">Remove</button></div></div>`).join('') +
+    `<form data-f="msrc" class="card" novalidate><label class="l" for="msi">Add a YouTube channel</label><input id="msi" maxlength="120" placeholder="youtube.com/@name" autocomplete="off">${msgEl()}<div class="row mt8"><button type="submit" class="b chip" aria-pressed="true">Add channel</button><button type="button" class="b" data-a="mrefresh">Refresh videos</button></div></form>`;
   return h;
 }
 /* ---------- auth flow ---------- */
@@ -1002,6 +1020,18 @@ const actions = {
     if (r.error) { S.err = rpcErr(r.error); return render(); }
     if (typeof r.data === 'string') await sb.storage.from('match-media').remove([r.data]);
     S.flash = 'Removed.'; await loadOne(S.cur.id);
+  },
+  ytplay: d => { if (YTID.test(d.v || '')) { S.ytCur = d.v; render(); window.scrollTo(0, 0); } },
+  ytclose: () => { S.ytCur = null; render(); },
+  mrm: async d => {
+    busy(true); const { error } = await sb.rpc('admin_remove_media_source', { p_id: Number(d.id) }); busy(false);
+    if (error) { S.err = 'We could not remove this channel.'; return render(); }
+    S.flash = 'Channel removed.'; S.ytAsked = false; await loadAdmin();
+  },
+  mrefresh: async () => {
+    busy(true); const f = await sb.functions.invoke('media-refresh', { body: { force: true } }); busy(false);
+    S.flash = f.error ? 'The refresh did not work. Try again later.' : f.data && f.data.refreshed ? `Refreshed. ${f.data.added} new video${f.data.added === 1 ? '' : 's'}${f.data.failed ? ', ' + f.data.failed + ' channel(s) could not be read' : ''}.` : 'Nothing to refresh.';
+    await loadAdmin();
   },
   copylink: async () => {
     const g = S.cur; if (!g) return; const url = gameLink(g);
@@ -1137,6 +1167,18 @@ const actions = {
 function keepText() { ['cw', 'cn'].forEach(k => { const e = document.getElementById(k); if (e) S.ans[k] = e.value.trim().slice(0, 60); }); }
 
 const forms = {
+  msrc: async () => {
+    const t = val('msi'); let handle = null, channel = null;
+    try {
+      let x = t;
+      if (/^https?:\/\//i.test(x)) { const u = new URL(x); if (!/^(www\.|m\.)?youtube\.com$/i.test(u.hostname)) return say('Use a youtube.com channel link.'); x = u.pathname; }
+      const c = /(?:^|\/channel\/)(UC[A-Za-z0-9_-]{22})(?:$|\/)/.exec(x), h = /@([A-Za-z0-9._-]{3,30})/.exec(x) || (/^[A-Za-z0-9._-]{3,30}$/.test(x) && !c ? [null, x] : null);
+      if (c) channel = c[1]; else if (h) handle = h[1]; else return say('Paste a channel link such as youtube.com/@name.');
+    } catch (e) { return say('Paste a channel link such as youtube.com/@name.'); }
+    busy(true); const { error } = await sb.rpc('admin_add_media_source', { p_handle: handle, p_channel: channel }); busy(false);
+    if (error) return say(/already/.test(error.message) ? 'This channel is already in the list.' : /too many/.test(error.message) ? 'The list is full (30 channels).' : 'We could not add this channel.');
+    S.flash = 'Channel added. Use Refresh videos to load its videos.'; await loadAdmin();
+  },
   editgame: async () => {
     const g = S.cur; if (!g) return;
     const start = new Date(document.getElementById('ed').value), dur = parseInt(val('edu'), 10), pl = val('epl'), co = val('eco'), ci = val('eci'), en = val('een'), li = val('eli');
