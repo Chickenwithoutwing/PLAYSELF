@@ -28,6 +28,9 @@ const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note:
 
 const ICONS = {
   play: 'M8 5v14l11-7z',
+  pencil: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
+  userplus: 'M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 8v6M16 11h6',
+  logout: 'M9 21H5V3h4M16 17l5-5-5-5M21 12H9',
   chat: 'M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z',
   plus: 'M12 5v14M5 12h14',
   search: 'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3',
@@ -491,10 +494,17 @@ function profileTab() {
   const p = S.profile, so = S.soc, pr = S.priv;
   const names = { female: 'Female', male: 'Male', non_binary: 'Non-binary', prefer_not_to_say: 'Prefer not to say' };
   const sel = (id, label, opts, v) => `<div><label class="l" for="${id}">${label}</label><select id="${id}">${opts.map(o => `<option value="${o[0]}"${o[0] === (v || '') ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div>`;
-  let h = bk('home') + `<div class="card center mt12"><span class="av big-av">${esc(initialsOf(p))}</span><div class="t mt8">${esc(p.first_name)} ${esc(p.last_name)}</div><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div>
-    <div class="level sm">${Number(p.level).toFixed(2)}</div><div class="m">${lbl(Number(p.level))}</div>${p.bio ? `<div class="mt8">${esc(p.bio)}</div>` : ''}
-    <div class="row c w mt8">${p.hand ? `<span class="tag">${p.hand === 'left' ? 'Left-handed' : 'Right-handed'}</span>` : ''}${p.side ? `<span class="tag">${{ left: 'Plays left side', right: 'Plays right side', no_preference: 'Either side' }[p.side]}</span>` : ''}${p.nationality ? `<span class="tag">${esc(p.nationality)}</span>` : ''}</div></div>${errEl()}${chartHtml()}${trophyHtml(S.troph)}`;
-  h += `<div class="card"><b>Friends</b>`;
+  const st = S.stats, pn = S.pp, nf = so ? so.friends.length : 0, nt = (S.troph || []).length;
+  const pb = (v, icon, label) => `<button class="ib${pn === v ? ' ink' : ''}" data-a="ppanel" data-v="${v}" aria-label="${label}" title="${label}" aria-pressed="${pn === v}">${ico(icon)}</button>`;
+  const bd = (n, l, v) => v ? `<button class="pbd" data-a="ppanel" data-v="${v}" aria-pressed="${pn === v}"><b>${n}</b><span>${l}</span></button>` : `<div class="pbd"><b>${n}</b><span>${l}</span></div>`;
+  const cv = S.coach && S.coach.verified, det = (l, v) => `<div><div class="m">${l}</div><b>${v ? esc(v) : '—'}</b></div>`;
+  let h = hdr(`<button class="b" data-a="tab" data-t="home">← Back</button><span class="t">Profile</span>`, pb('edit', 'pencil', 'Edit profile') + pb('friends', 'userplus', 'Friends and find players') + pb('fb', 'chat', 'Feedback or contact the PLAYSELF team') + `<button class="ib" data-a="logout" aria-label="Log out" title="Log out">${ico('logout')}</button>`) + errEl();
+  const hero = `<div class="phero"><div class="pg1">${bd(st ? st.played : '…', 'Games')}</div><div class="pg3">${bd(nt, 'Trophies', 'trophies')}</div><div class="pg2"><span class="av pav">${esc(initialsOf(p))}</span></div><div class="pg4">${bd(Number(p.level).toFixed(2), 'Level')}</div><div class="pg6">${bd(nf, 'Friends', 'friends')}</div></div>`;
+  const info = `<div class="center mt12"><div class="t">${esc(p.first_name)} ${esc(p.last_name)}</div><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)} · ${lbl(Number(p.level))}</div>${p.bio ? `<div class="mt8">${esc(p.bio)}</div>` : ''}${cv || S.isAdmin ? `<div class="row c w mt8">${cv ? '<span class="tag">Coach · Verified</span>' : ''}</div>` : ''}</div>
+    <div class="card mt12"><b>Details</b><div class="m mt4">Visible to everyone</div><div class="two mt8">${det('Dominant hand', p.hand ? (p.hand === 'left' ? 'Left' : 'Right') : '')}${det('Preferred side', p.side ? { left: 'Left', right: 'Right', no_preference: 'Either' }[p.side] : '')}${det('Age', p.age ? String(p.age) : '')}${det('Nationality', p.nationality)}</div>${p.club ? `<div class="m mt8">Club you represent</div><b>${esc(p.club)}</b>` : ''}</div>`;
+  const pct = st && st.played ? Math.round(st.won / st.played * 100) : 0, l10 = st ? st.last : [], w10 = l10.filter(Boolean).length;
+  const rel = `<div class="card"><b>Reliability</b><div class="row sp mt8"><div class="grow"><div class="row pst"><div><span class="m">Total games</span><b>${st ? st.played : '…'}</b></div><div><span class="m">Total won</span><b>${st ? st.won : '…'}</b></div></div><div class="row pst mt12"><div><span class="m">Last 10 games</span><b>${l10.length}</b></div><div><span class="m">Won in those</span><b>${w10}</b></div></div></div><svg class="ring" viewBox="0 0 64 64" role="img" aria-label="Win rate ${pct} percent"><circle class="rg0" cx="32" cy="32" r="26"/><circle class="rg1" cx="32" cy="32" r="26" stroke-dasharray="${(pct * 1.634).toFixed(1)} 163.4" transform="rotate(-90 32 32)"/><text class="rgt" x="32" y="37" text-anchor="middle">${pct}%</text></svg></div></div>`;
+  const top = h; h = `<div class="card"><b>Friends</b>`;
   if (!so) h += '<p class="m">Loading…</p>'; else {
     if (so.inc.length) h += `<div class="m mt8">Requests</div>` + so.inc.map(id => prow(id, `<div class="col"><button class="b" data-a="acceptf" data-id="${esc(id)}">Accept</button><button class="b" data-a="unf" data-id="${esc(id)}">Decline</button></div>`)).join('');
     h += so.friends.length ? `<div class="m mt8">Your friends</div>` + so.friends.map(id => prow(id)).join('') : '<div class="m mt8">No friends yet. Search for players below.</div>';
@@ -503,7 +513,7 @@ function profileTab() {
   h += `<div class="row w mt12">${[['all', 'All players'], ['coach', 'Coaches'], ['org', 'Organizers']].map(x => `<button class="b chip" data-a="prole" data-v="${x[0]}" aria-pressed="${S.prole === x[0]}">${x[1]}</button>`).join('')}</div>
     <form data-f="psearch" class="row mt8" novalidate><input id="pq" maxlength="40" placeholder="Name, city or club" value="${esc(S.qtext)}" aria-label="Search players"><button type="submit" class="b">Search</button></form><div id="pqerr" class="msg"></div>`;
   if (S.sr) h += S.sr.length ? S.sr.map(id => prow(id, relBtn(id))).join('') : '<div class="m mt8">No players found.</div>';
-  h += `</div><div class="card"><b>Blacklist</b><div class="m mt4">Players on your blacklist cannot join your games and cannot send you friend requests.</div>`;
+  h += '</div>'; const fr = h; h = `<div class="card"><b>Blacklist</b><div class="m mt4">Players on your blacklist cannot join your games and cannot send you friend requests.</div>`;
   h += so && so.bl.length ? so.bl.map(id => prow(id, `<button class="b" data-a="unblock" data-id="${esc(id)}">Unblock</button>`)).join('') : '<div class="m mt8">Nobody blocked.</div>';
   h += `</div><form class="card" data-f="pedit" novalidate><b>Edit profile</b>
     <label class="l" for="pbio">About you</label><textarea id="pbio" rows="3" maxlength="240">${esc(p.bio || '')}</textarea>
@@ -517,10 +527,9 @@ function profileTab() {
     <form data-f="page" class="mt12" novalidate>${inp('pag', 'Age', 'number', `min="13" max="99" inputmode="numeric" value="${esc(p.age || '')}"`)}<button type="submit" class="b mt8">Change age</button></form>
     <form data-f="pgender" class="mt12" novalidate>${sel('pge', 'Gender', [['female', 'Female'], ['male', 'Male'], ['non_binary', 'Non-binary'], ['prefer_not_to_say', 'Prefer not to say']], pr && pr.gender)}<button type="submit" class="b mt8">Change gender</button></form>
     <div id="pamsg" class="msg" role="alert"></div></div>
-    <form class="card" data-f="chpw" novalidate><b>Change password</b>${inp('cpw0', 'Current password', 'password', 'autocomplete="current-password" maxlength="128"')}${inp('cpw1', 'New password (8 characters or more)', 'password', 'autocomplete="new-password" maxlength="128"')}${inp('cpw2', 'Repeat the new password', 'password', 'autocomplete="new-password" maxlength="128"')}<div id="pwmsg" class="msg" role="alert"></div><button type="submit" class="b mt8">Change password</button></form>
-    ${helpHtml()}
-    <button class="big mt12" data-a="logout">Log out</button>`;
-  return h;
+    <form class="card" data-f="chpw" novalidate><b>Change password</b>${inp('cpw0', 'Current password', 'password', 'autocomplete="current-password" maxlength="128"')}${inp('cpw1', 'New password (8 characters or more)', 'password', 'autocomplete="new-password" maxlength="128"')}${inp('cpw2', 'Repeat the new password', 'password', 'autocomplete="new-password" maxlength="128"')}<div id="pwmsg" class="msg" role="alert"></div><button type="submit" class="b mt8">Change password</button></form>`;
+  const ed = h;
+  return top + (pn === 'edit' ? ed : pn === 'friends' ? fr : pn === 'fb' ? helpHtml() : pn === 'trophies' ? (nt ? trophyHtml(S.troph) : '<div class="card"><b>Trophies</b><div class="m mt8">No trophies yet.</div></div>') : '') + hero + info + chartHtml() + rel;
 }
 function playerTab() {
   const id = S.pv, d = S.pvd, back = `<button class="b" data-a="tab" data-t="${['games', 'open', 'profile', 'home'].includes(S.prevTab) ? S.prevTab : 'games'}">← Back</button>`;
@@ -739,7 +748,7 @@ async function loadStats() {
 }
 const RANGES = [['all', 'All'], ['year', 'Year'], ['6m', '6 months'], ['month', 'Month'], ['10d', '10 days']];
 function chartHtml() {
-  const st = S.stats; if (!st) return '<div class="card"><b>Your level</b><p class="m">Loading…</p></div>';
+  const st = S.stats; if (!st) return '<div class="card"><b>Performance</b><p class="m">Loading…</p></div>';
   const DAY = 864e5, span = { all: Infinity, year: 365 * DAY, '6m': 183 * DAY, month: 30 * DAY, '10d': 10 * DAY }[S.crange] || Infinity, now = Date.now();
   const pts = st.pts.filter(p => now - p.t <= span);
   let svg = '<p class="m mt8">Not enough competitive games in this period yet.</p>';
@@ -748,9 +757,8 @@ function chartHtml() {
     const X = p => (pad + (p.t - t0) / tr * (W - pad - 8)).toFixed(1), Y = p => (H - 18 - (p.v - lo) / r * (H - 34)).toFixed(1);
     svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Level from ${lo.toFixed(2)} to ${hi.toFixed(2)}"><polyline fill="none" stroke="currentColor" stroke-width="2" points="${pts.map(p => X(p) + ',' + Y(p)).join(' ')}"/>${pts.map(p => `<circle cx="${X(p)}" cy="${Y(p)}" r="3" fill="currentColor"/>`).join('')}<text x="2" y="12" font-size="10" fill="currentColor">${hi.toFixed(2)}</text><text x="2" y="${H - 6}" font-size="10" fill="currentColor">${lo.toFixed(2)}</text></svg>`;
   }
-  return `<div class="card"><b>Your level</b><div class="row w mt8">${RANGES.map(x => `<button class="b chip" data-a="crange" data-v="${x[0]}" aria-pressed="${S.crange === x[0]}">${x[1]}</button>`).join('')}</div>${svg}
-    <div class="row sp mt8"><span class="m">Games played: <b>${st.played}</b></span><span class="m">Won: <b>${st.won}</b>${st.played ? ' (' + Math.round(st.won / st.played * 100) + '%)' : ''}</span></div>
-    <div class="row w mt8"><span class="m">Last 10:</span>${st.last.length ? st.last.map(w => `<span class="tag ${w ? 'up' : 'down'}">${w ? 'W' : 'L'}</span>`).join('') : '<span class="m">no games yet</span>'}</div></div>`;
+  return `<div class="card"><b>Performance</b><div class="m mt4">Level after each game</div><div class="row w mt8">${RANGES.map(x => `<button class="b chip" data-a="crange" data-v="${x[0]}" aria-pressed="${S.crange === x[0]}">${x[1]}</button>`).join('')}</div>${svg}</div>
+`;
 }
 const trophyHtml = l => l && l.length ? `<div class="card"><b>Trophies</b>${l.map(x => `<div class="mt8">🏆 ${esc(x.text)}</div>`).join('')}</div>` : '';
 
@@ -983,7 +991,7 @@ sb.auth.onAuthStateChange((ev, session) => { setTimeout(() => onAuth(ev, session
 const actions = {
   toentry: () => go('entry'), tosignup: () => go('signup'), toforgot: () => go('forgot'),
   social: () => say(C.SOCIAL_LOGIN ? 'Redirecting…' : 'Google and Apple sign-in are not switched on yet. Please use your email for now.'),
-  logout: async () => { stopChat(); if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } S.unread = 0; S.notes = null; S.soc = null; S.sr = null; S.priv = null; S.pvd = null; S.isAdmin = false; S.adm = null; S.comps = null; S.comp = null; S.fb = null; S.coach = null; S.myreq = null; S.invs = []; S.invites = []; S.feed = null; S.chats = null; S.stats = null; S.troph = null; S.ptroph = null; S.pend = []; S.calD = null; await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
+  logout: async () => { stopChat(); if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } S.pp = null; S.unread = 0; S.notes = null; S.soc = null; S.sr = null; S.priv = null; S.pvd = null; S.isAdmin = false; S.adm = null; S.comps = null; S.comp = null; S.fb = null; S.coach = null; S.myreq = null; S.invs = []; S.invites = []; S.feed = null; S.chats = null; S.stats = null; S.troph = null; S.ptroph = null; S.pend = []; S.calD = null; await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
   tab: d => tab(d.t),
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
   game: d => { stopChat(); S.tab = 'game'; S.from = d.from === 'open' ? 'open' : d.from === 'home' ? 'home' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.pend = []; render(); loadOne(d.id); },
@@ -1082,6 +1090,7 @@ const actions = {
   calnext: () => { const m = S.calM || new Date(); S.calM = new Date(m.getFullYear(), m.getMonth() + 1, 1); render(); },
   calday: d => { if (/^\d{4}-\d{2}-\d{2}$/.test(d.k || '')) { S.calD = d.k; render(); } },
   crange: d => { if (RANGES.some(x => x[0] === d.v)) { S.crange = d.v; render(); } },
+  ppanel: d => { if (['edit', 'friends', 'fb', 'trophies'].includes(d.v)) { S.pp = S.pp === d.v ? null : d.v; render(); } },
   prole: d => { if (['all', 'coach', 'org'].includes(d.v)) { S.prole = d.v; S.sr = null; render(); } },
   comp: d => { if (!isUuid(d.id)) return; stopChat(); S.tab = 'comp'; S.comp = null; S.compEdit = null; S.cmDel = null; S.cdel = false; S.err = null; S.flash = null; render(); loadComp(d.id); },
   cedit: d => { S.compEdit = d.id; S.cmDel = null; render(); },
