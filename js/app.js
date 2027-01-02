@@ -24,9 +24,10 @@ const calc = a => {
 };
 const here = () => location.origin + location.pathname;
 
-const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false, props: null, result: null, delta: null, msgs: [], notes: null, unread: 0, repId: null, chatTimer: null, pollTimer: null, draft: '', soc: null, sr: null, qtext: '', pv: null, pvd: null, priv: null, prevTab: 'profile', cb: null, inviting: false, media: [], upl: false, comps: null, comp: null, compEdit: null, cmDel: null, cdel: false, invs: [], invites: [], fb: null, myreq: null, coach: null, pcoach: null, isAdmin: false, adm: null, replyId: null, pend: [], mode: null, sel: null, editing: false, cancelAsk: false, gview: 'list', calM: null, calD: null, feed: null, chats: null, stats: null, troph: null, ptroph: null, prole: 'all', crange: 'all', alarm: '0', pwform: false };
+const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false, props: null, result: null, delta: null, msgs: [], notes: null, unread: 0, repId: null, chatTimer: null, pollTimer: null, draft: '', soc: null, sr: null, qtext: '', pv: null, pvd: null, priv: null, prevTab: 'profile', cb: null, inviting: false, media: [], upl: false, comps: null, comp: null, compEdit: null, cmDel: null, cdel: false, invs: [], invites: [], fb: null, myreq: null, coach: null, pcoach: null, isAdmin: false, adm: null, replyId: null, mm: null, pend: [], mode: null, sel: null, editing: false, cancelAsk: false, gview: 'list', calM: null, calD: null, feed: null, chats: null, stats: null, troph: null, ptroph: null, prole: 'all', crange: 'all', alarm: '0', pwform: false };
 
 const ICONS = {
+  play: 'M8 5v14l11-7z',
   home: 'M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
   cal: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18',
   globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20',
@@ -135,9 +136,9 @@ const views = {
   home: () => {
     const p = S.profile, t = S.tab;
     const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'alerts' ? alertsTab() : t === 'profile' ? profileTab() : t === 'player' ? playerTab() : t === 'new' ? newTab() : t === 'game' ? gameTab()
-      : t === 'compete' ? compListTab() : t === 'compnew' ? compNewTab() : t === 'comp' ? compView() : t === 'admin' ? adminTab() : homeTab();
+      : t === 'compete' ? compListTab() : t === 'compnew' ? compNewTab() : t === 'comp' ? compView() : t === 'admin' ? adminTab() : t === 'media' ? mediaTab() : homeTab();
     const tabs = [['home', 'Home', 'home'], ['games', 'My games', 'cal'], ['open', 'Open', 'globe'], ['compete', 'Compete', 'cup'], ['alerts', 'Alerts', 'bell'], ['profile', 'Profile', 'user']];
-    const active = t === 'new' || t === 'game' ? (S.from || 'games') : t === 'player' ? (S.prevTab === 'games' || S.prevTab === 'open' ? S.prevTab : 'profile') : t === 'comp' || t === 'compnew' ? 'compete' : t === 'admin' ? 'profile' : t;
+    const active = t === 'new' || t === 'game' ? (S.from || 'games') : t === 'player' ? (S.prevTab === 'games' || S.prevTab === 'open' ? S.prevTab : 'profile') : t === 'comp' || t === 'compnew' ? 'compete' : t === 'admin' ? 'profile' : t === 'media' ? 'home' : t;
     return `<div class="shell"><header class="top"><div class="row sp"><div class="row"><span class="av">${esc(initialsOf(p))}</span><div><b>${esc(p.first_name)} ${esc(p.last_name)}</b><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div></div></div><span class="brandmini"><span class="dot"></span></span></div></header><div class="pad-s">
       ${S.flash ? `<div class="card ok-card" role="status">${esc(S.flash)}</div>` : ''}
       ${body}</div>
@@ -354,7 +355,7 @@ function tab(t) {
   stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.compEdit = null; S.cmDel = null; S.cdel = false; S.replyId = null;
   render();
   if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') { loadNotes(); loadChats(); } else if (t === 'profile') { loadSocial(); loadPriv(); loadHelp(); loadStats(); }
-  else if (t === 'compete') loadComps(); else if (t === 'compnew') { if (!S.soc) loadSocial(); } else if (t === 'admin') loadAdmin();
+  else if (t === 'media') loadMyMedia(); else if (t === 'compete') loadComps(); else if (t === 'compnew') { if (!S.soc) loadSocial(); } else if (t === 'admin') loadAdmin();
   else if (t === 'home') { loadGames('mine'); loadGames('open'); loadFeed(); loadUnread(); } else loadUnread();
 }
 
@@ -378,6 +379,7 @@ const homeTab = () => {
   return `<div class="card center hero"><div class="m">Your level</div><div class="level">${Number(p.level).toFixed(2)}</div><div class="m">${lbl(Number(p.level))}</div></div>
   <div class="row mt12"><button class="big p" data-a="tab" data-t="new">Create a game</button></div>
   <div class="row mt8"><button class="big" data-a="tab" data-t="open">Find an open game</button><button class="big" data-a="tab" data-t="compete">Competitions</button></div>
+  <div class="row mt8"><button class="big" data-a="tab" data-t="media">${ico('play')}Media</button></div>
   ${ni ? `<div class="card ok-card mt12"><b>You have ${ni} game invitation${ni > 1 ? 's' : ''}.</b><div class="mt8"><button class="b" data-a="tab" data-t="games">See invitations</button></div></div>` : ''}
   ${need.length ? `<div class="m mt14">Score needed</div>${need.map(g => card(g, 'games')).join('')}` : ''}
   ${nx ? `<div class="m mt14">Your next game</div>${card(nx, 'games')}` : '<div class="card m mt12">You have no upcoming games. Create one or join an open game.</div>'}
@@ -746,6 +748,33 @@ function chartHtml() {
     <div class="row w mt8"><span class="m">Last 10:</span>${st.last.length ? st.last.map(w => `<span class="tag ${w ? 'up' : 'down'}">${w ? 'W' : 'L'}</span>`).join('') : '<span class="m">no games yet</span>'}</div></div>`;
 }
 const trophyHtml = l => l && l.length ? `<div class="card"><b>Trophies</b>${l.map(x => `<div class="mt8">🏆 ${esc(x.text)}</div>`).join('')}</div>` : '';
+
+/* ---------- media tab ---------- */
+const REELS = [['Alejandro Galán', 'alegalan96', '685K'], ['Arturo Coello', 'arturocoello__', '626K'], ['Paquito Navarro', 'navarro_paquito', '602K'], ['Juan Lebrón', 'juanlebronc', '553K'], ['Bea González', 'beagonzalez_padel', '394K']];
+const MVIDS = ['Comunidad de Madrid Premier Padel P1', 'London Premier Padel P1', 'Riyadh Season Premier Padel P1', 'Premier Padel Qatar Major'];
+async function loadMyMedia() {
+  const a = await sb.from('match_players').select('match_id').eq('user_id', S.uid), ids = (a.data || []).map(x => x.match_id).filter(isUuid);
+  if (a.error || !ids.length) { S.mm = []; return render(); }
+  const r = await sb.from('match_media').select('id,kind,slot,storage_path,match_id,matches(starts_at,location,status)').in('match_id', ids).order('id', { ascending: false }).limit(40);
+  if (r.error) { S.mm = []; return render(); }
+  const rows = (r.data || []).filter(x => !x.matches || oneRow(x.matches).status !== 'cancelled');
+  if (rows.length) {
+    const sg = await sb.storage.from('match-media').createSignedUrls(rows.map(x => x.storage_path), 3600), map = {};
+    ((sg && sg.data) || []).forEach(x => { if (x && x.signedUrl) map[x.path] = x.signedUrl; });
+    rows.forEach(x => { x.url = httpsUrl(map[x.storage_path] || ''); });
+  }
+  S.mm = rows.filter(x => x.url); render();
+}
+function mediaTab() {
+  let h = `<div class="row sp mt12"><div class="t">Media</div><button class="b" data-a="tab" data-t="home">← Back</button></div>
+    <div class="m mt4">Swipe sideways. Cards open Instagram and YouTube in a new tab.</div>
+    <div class="m mt14">Reels</div><div class="hs">${REELS.map(r => `<a class="vc" href="https://www.instagram.com/${encodeURIComponent(r[1])}/reels/" target="_blank" rel="noopener noreferrer"><div class="tl">${ico('play')}<b>${esc(r[0])}</b></div><span class="m">${esc(r[2])} followers</span></a>`).join('')}</div>
+    <div class="m mt14">Match videos</div><div class="hs">${MVIDS.map(v => `<a class="vc" href="https://www.youtube.com/results?search_query=${encodeURIComponent(v + ' highlights')}" target="_blank" rel="noopener noreferrer"><div class="tl">${ico('play')}<b>${esc(v)}</b></div><span class="m">Latest matches on YouTube</span></a>`).join('')}</div>
+    <div class="m mt14">My media</div><div class="m">Photos and videos from the games you played.</div>`;
+  if (!S.mm) return h + '<p class="m center pad-s">Loading…</p>';
+  if (!S.mm.length) return h + '<div class="card m mt8">Photos and videos from your games will show up here.</div>';
+  return h + `<div class="hs mt8">${S.mm.map(x => { const mt = oneRow(x.matches) || {}; return `<div class="vc">${x.kind === 'video' ? `<video controls preload="metadata" playsinline src="${esc(x.url)}"></video>` : `<img src="${esc(x.url)}" alt="Game photo" loading="lazy">`}<b>${esc(mt.starts_at ? fmtDay(mt.starts_at) : '')}</b><span class="m">${esc(mt.location || '')}</span></div>`; }).join('')}</div>`;
+}
 
 /* ---------- competitions ---------- */
 const CK = { league: 'League', tournament: 'Tournament', mix: 'Mix', free: 'Free' };
