@@ -24,8 +24,17 @@ const calc = a => {
 };
 const here = () => location.origin + location.pathname;
 
-const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false, props: null, result: null, delta: null, msgs: [], notes: null, unread: 0, repId: null, chatTimer: null, pollTimer: null, draft: '', soc: null, sr: null, qtext: '', pv: null, pvd: null, priv: null, prevTab: 'profile', cb: null, inviting: false };
+const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note: null, busy: false, tab: 'home', pf: {}, mine: null, open: null, ld: {}, flt: 'all', cur: null, err: null, flash: null, from: null, leaving: false, props: null, result: null, delta: null, msgs: [], notes: null, unread: 0, repId: null, chatTimer: null, pollTimer: null, draft: '', soc: null, sr: null, qtext: '', pv: null, pvd: null, priv: null, prevTab: 'profile', cb: null, inviting: false, media: [], upl: false, comps: null, comp: null, compEdit: null, cmDel: null, cdel: false, invs: [], invites: [], fb: null, myreq: null, coach: null, pcoach: null, isAdmin: false, adm: null, replyId: null };
 
+const ICONS = {
+  home: 'M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+  cal: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18',
+  globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20',
+  cup: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3',
+  bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
+  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'
+};
+const ico = n => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 function go(view, note) { S.view = view; S.note = note || null; render(); }
 function say(t, ok) {            // update the message line without re-rendering (keeps what was typed)
   S.note = t ? { t, ok: !!ok } : null;
@@ -36,8 +45,8 @@ function busy(on) { S.busy = on; document.querySelectorAll('button[data-a],butto
 
 /* ---------- views ---------- */
 const msgEl = () => `<div id="msg" class="msg${S.note && S.note.ok ? ' ok' : ''}" role="alert">${esc(S.note ? S.note.t : '')}</div>`;
-const inp = (id, label, type, attrs = '') => `<label class="l" for="${id}">${label}</label><input id="${id}" type="${type}" ${attrs}>`;
-const logo = sub => `<div class="mb20 center"><div class="brand"><span class="dot"></span><b>PLAYSELF</b></div>${sub ? `<div class="mt4 m">${sub}</div>` : ''}</div>`;
+const inp = (id, label, type, attrs = '') => `<div><label class="l" for="${id}">${label}</label><input id="${id}" type="${type}" ${attrs}></div>`;
+const logo = sub => `<div class="mb20 center lgo"><div class="brand"><span class="dot"></span><b>PLAYSELF</b></div>${sub ? `<div class="mt4 m">${sub}</div>` : ''}</div>`;
 
 const views = {
   loading: () => `<p class="m center pad">Loading…</p>`,
@@ -114,14 +123,14 @@ const views = {
 
   home: () => {
     const p = S.profile, t = S.tab;
-    const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'alerts' ? alertsTab() : t === 'profile' ? profileTab() : t === 'player' ? playerTab() : t === 'new' ? newTab() : t === 'game' ? gameTab() : homeTab();
-    const tabs = [['home', 'Home'], ['games', 'My games'], ['open', 'Open'], ['alerts', 'Alerts'], ['profile', 'Profile']];
-    const active = t === 'new' || t === 'game' ? (S.from || 'games') : t === 'player' ? (S.prevTab === 'games' || S.prevTab === 'open' ? S.prevTab : 'profile') : t;
-    return `<div class="shell"><div class="pad-s">
-      <div class="row sp"><div class="row"><span class="av">${esc(initialsOf(p))}</span><div><b>${esc(p.first_name)} ${esc(p.last_name)}</b><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div></div></div><button class="b" data-a="logout">Log out</button></div>
+    const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'alerts' ? alertsTab() : t === 'profile' ? profileTab() : t === 'player' ? playerTab() : t === 'new' ? newTab() : t === 'game' ? gameTab()
+      : t === 'compete' ? compListTab() : t === 'compnew' ? compNewTab() : t === 'comp' ? compView() : t === 'admin' ? adminTab() : homeTab();
+    const tabs = [['home', 'Home', 'home'], ['games', 'My games', 'cal'], ['open', 'Open', 'globe'], ['compete', 'Compete', 'cup'], ['alerts', 'Alerts', 'bell'], ['profile', 'Profile', 'user']];
+    const active = t === 'new' || t === 'game' ? (S.from || 'games') : t === 'player' ? (S.prevTab === 'games' || S.prevTab === 'open' ? S.prevTab : 'profile') : t === 'comp' || t === 'compnew' ? 'compete' : t === 'admin' ? 'profile' : t;
+    return `<div class="shell"><header class="top"><div class="row sp"><div class="row"><span class="av">${esc(initialsOf(p))}</span><div><b>${esc(p.first_name)} ${esc(p.last_name)}</b><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div></div></div><span class="brandmini"><span class="dot"></span></span></div></header><div class="pad-s">
       ${S.flash ? `<div class="card ok-card" role="status">${esc(S.flash)}</div>` : ''}
       ${body}</div>
-      <nav class="tabs" aria-label="Main">${tabs.map(x => `<button data-a="tab" data-t="${x[0]}" aria-current="${active === x[0]}">${x[1]}${x[0] === 'alerts' && S.unread > 0 ? `<span class="badge">${S.unread > 9 ? '9+' : S.unread}</span>` : ''}</button>`).join('')}</nav></div>`;
+      <nav class="tabs" aria-label="Main">${tabs.map(x => `<button data-a="tab" data-t="${x[0]}" aria-current="${active === x[0]}">${ico(x[2])}<span>${x[1]}</span>${x[0] === 'alerts' && S.unread > 0 ? `<span class="badge">${S.unread > 9 ? '9+' : S.unread}</span>` : ''}</button>`).join('')}</nav></div>`;
   },
 
   error: () => `<div class="pad center"><div class="t">Something went wrong</div><div class="my8-14 m">${esc(S.note ? S.note.t : 'Please try again.')}</div><button class="b" data-a="logout">Log out</button></div>`
@@ -156,8 +165,8 @@ const lv = id => S.pf[id] && S.pf[id].level !== null ? Number(S.pf[id].level).to
 const members = g => (g.match_players || []).filter(p => p.invite === 'accepted');
 const isMember = g => members(g).some(p => p.user_id === S.uid);
 const future = g => new Date(g.starts_at) > new Date();
-const spots = g => 4 - (g.match_players || []).length;
-const pending = g => (g.match_players || []).find(p => p.invite === 'pending' && p.user_id === S.uid);
+const spots = g => 4 - members(g).length;
+const pending = () => (S.invites || []).find(i => i.user_id === S.uid);
 const avgLv = g => { const a = members(g).map(p => S.pf[p.user_id] && S.pf[p.user_id].level).filter(x => x !== null && x !== undefined).map(Number); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
 const TYPE = { friendly: 'Friendly', competitive: 'Competitive' }, EVT = { casual: 'Casual', tournament: 'Tournament', mix: 'Mix', league: 'League' }, GEN = { mixed: 'Mixed', male: 'Men', female: 'Women' };
 const RPC_MSG = {
@@ -177,7 +186,17 @@ const RPC_MSG = {
   'you cannot invite this player': 'You cannot invite this player.', 'only players can invite': 'Only players of this game can invite.',
   'no invitation': 'This invitation is no longer available.', 'you blocked this player': 'You blocked this player. Unblock them first.',
   'already requested or friends': 'You already sent a request or are friends.', 'player not found': 'Player not found.', 'no pending request': 'This request is no longer available.',
-  'cannot add yourself': 'You cannot add yourself.'
+  'cannot add yourself': 'You cannot add yourself.',
+  'already invited': 'You already invited this player.', 'too many invitations': 'This game has too many open invitations.',
+  'organizer only': 'Only the organizer can do this.', 'choose at least 4 players': 'Choose at least 4 players, counting yourself.', 'at most 32 players': 'A competition can have up to 32 players.',
+  'tournaments need an even number of players': 'Tournaments need an even number of players, counting yourself.', 'you can only add friends': 'You can only add your friends.',
+  'too many competitions': 'You already organize the maximum number of competitions.', 'name must be 1 to 40 characters': 'The name must have 1 to 40 characters.',
+  'each team needs the same number of players (1 or 2)': 'Each team needs the same number of players, one or two.', 'a player cannot be in both teams': 'A player cannot be in both teams.',
+  'player is not in this competition': 'That player is not in this competition.', 'too many matches': 'This competition has the maximum number of matches.',
+  'enter 1 to 3 sets': 'Enter between 1 and 3 sets.', 'invalid score': 'Check the set scores: 0 to 7, and a set cannot be tied.',
+  'message must be 1 to 500 characters': 'Write a message of up to 500 characters.', 'too many messages today': 'You sent many messages today. Please try again tomorrow.',
+  'specialties must be 1 to 80 characters': 'Write your specialties in up to 80 characters.', 'languages are too long': 'The languages are too long.', 'price must be between 0 and 500': 'The price must be between 0 and 500.',
+  'max 3 videos': 'A game can have up to 3 videos.', 'not in this game': 'Only players of this game can add photos and videos.', 'cannot remove': 'You can only remove your own uploads.'
 };
 const rpcErr = e => RPC_MSG[(e && e.message) || ''] || 'Something went wrong. Please try again.';
 const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
@@ -204,9 +223,15 @@ async function loadGames(kind) {
     const r = await sb.from('matches').select(GSEL).eq('is_open', true).eq('status', 'scheduled').gt('starts_at', new Date().toISOString()).order('starts_at', { ascending: true }).limit(50);
     err = r.error; rows = r.data || [];
   }
-  if (!err) await loadProfiles(rows);
+  let invs = [];
+  if (kind === 'mine' && !err) {
+    const iv = await sb.from('match_invites').select('match_id').eq('user_id', S.uid);
+    const ids2 = (iv.data || []).map(x => x.match_id);
+    if (!iv.error && ids2.length) { const r2 = await sb.from('matches').select(GSEL).in('id', ids2).eq('status', 'scheduled').gt('starts_at', new Date().toISOString()).order('starts_at', { ascending: true }); invs = r2.data || []; }
+  }
+  if (!err) await loadProfiles(rows.concat(invs));
   S.ld[kind] = false;
-  if (err) { S.err = 'We could not load the games. Please try again.'; } else { S.err = null; S[kind] = rows; }
+  if (err) { S.err = 'We could not load the games. Please try again.'; } else { S.err = null; S[kind] = rows; if (kind === 'mine') S.invs = invs; }
   render();
 }
 async function loadIds(ids) {
@@ -220,15 +245,18 @@ async function loadOne(id, quiet) {
   if (r.error || !r.data) { S.cur = null; S.err = 'This game is not available.'; return render(); }
   const g = r.data; await loadProfiles([g]);
   const mem = members(g).some(x => x.user_id === S.uid);
-  const [pr, rs, dl, ms] = await Promise.all([
+  const [pr, rs, dl, ms, iv] = await Promise.all([
     sb.from('match_proposals').select('id,team,proposed_by,data').eq('match_id', id).eq('type', 'score').eq('status', 'pending').order('id', { ascending: false }).limit(1),
     sb.from('match_results').select('sets').eq('match_id', id).maybeSingle(),
     sb.from('rating_events').select('old_level,new_level').eq('match_id', id).eq('user_id', S.uid).maybeSingle(),
-    mem ? sb.from('match_messages').select('id,user_id,body,created_at').eq('match_id', id).order('created_at', { ascending: false }).limit(100) : Promise.resolve({ data: [] })
+    mem ? sb.from('match_messages').select('id,user_id,body,created_at').eq('match_id', id).order('created_at', { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
+    sb.from('match_invites').select('user_id,invited_by').eq('match_id', id)
   ]);
+  S.invites = iv.error ? [] : (iv.data || []);
+  await loadMedia(id);
   S.props = (pr.data || [])[0] || null; S.result = rs.data || null; S.delta = dl.data || null;
   S.msgs = (ms.data || []).slice().reverse();
-  await loadIds(S.msgs.map(m => m.user_id).concat(S.props ? [S.props.proposed_by] : []));
+  await loadIds(S.msgs.map(m => m.user_id).concat(S.props ? [S.props.proposed_by] : [], S.invites.map(i => i.user_id)));
   if (g.status === 'completed' && S.delta) { const me = await sb.from('profiles').select('level').eq('id', S.uid).maybeSingle(); if (me.data) S.profile.level = me.data.level; }
   S.cur = g; S.err = quiet ? S.err : null;
   render(); if (mem) { startChat(); markRead(id); }
@@ -309,26 +337,34 @@ function chatCard(g) {
 }
 
 function tab(t) {
-  stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null;
+  stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null; S.compEdit = null; S.cmDel = null; S.cdel = false; S.replyId = null;
   render();
-  if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') loadNotes(); else if (t === 'profile') { loadSocial(); loadPriv(); } else loadUnread();
+  if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') loadNotes(); else if (t === 'profile') { loadSocial(); loadPriv(); loadHelp(); }
+  else if (t === 'compete') loadComps(); else if (t === 'compnew') { if (!S.soc) loadSocial(); } else if (t === 'admin') loadAdmin();
+  else if (t === 'home') { loadGames('mine'); loadUnread(); } else loadUnread();
 }
 
 const avatars = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].map(s => { const p = members(g).find(x => x.team === t && x.side === s); return p ? `<span class="av" title="${esc(nm(p.user_id))}">${esc(ini(p.user_id))}</span>` : '<span class="av o">+</span>'; })).join('')}</div>`;
 function card(g, from) {
-  const mine = g.created_by === S.uid, a = avgLv(g), f = spots(g);
-  return `<div class="card click" role="button" tabindex="0" data-a="game" data-id="${esc(g.id)}" data-from="${from}">
+  const mine = g.created_by === S.uid, a = avgLv(g), f = spots(g), d = new Date(g.starts_at);
+  return `<div class="card click gc${g.type === 'competitive' ? ' cmp' : ''}" role="button" tabindex="0" data-a="game" data-id="${esc(g.id)}" data-from="${from}">
+    <div class="datebox" aria-hidden="true"><b>${d.getDate()}</b><span>${esc(d.toLocaleDateString(undefined, { month: 'short' }))}</span></div><div class="gmain">
     <div class="row sp"><div><b>${mine ? 'Your game' : esc(nm(g.created_by)) + '’s game'}</b><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))}</div></div>
     <span class="tag">${g.status === 'cancelled' ? 'Cancelled' : f > 0 ? f + ' spot' + (f > 1 ? 's' : '') + ' left' : 'Full'}</span></div>
     <div class="m mt4">${esc(g.location)}${g.court ? ' · ' + esc(g.court) : ''}${g.city ? ' · ' + esc(g.city) : ''}</div>
     <div class="row w mt8"><span class="tag">${esc(TYPE[g.type] || g.type)}</span><span class="tag">${esc(EVT[g.event_type] || g.event_type)}</span><span class="tag">${esc(GEN[g.gender] || g.gender)}</span>${a !== null ? `<span class="tag">Level ${a.toFixed(2)}</span>` : ''}</div>
-    <div class="mt8">${avatars(g)}</div></div>`;
+    <div class="mt8">${avatars(g)}</div></div></div>`;
 }
 const errEl = () => S.err ? `<div class="card m" role="alert">${esc(S.err)}</div>` : '';
 
-const homeTab = () => { const p = S.profile; return `<div class="card center"><div class="m">Your level</div><div class="level">${Number(p.level).toFixed(2)}</div><div class="m">${lbl(Number(p.level))}</div></div>
+const homeTab = () => {
+  const p = S.profile, now = new Date(), nx = (S.mine || []).filter(g => new Date(g.ends_at) >= now && g.status === 'scheduled')[0], ni = (S.invs || []).length;
+  return `<div class="card center hero"><div class="m">Your level</div><div class="level">${Number(p.level).toFixed(2)}</div><div class="m">${lbl(Number(p.level))}</div></div>
   <div class="row mt12"><button class="big p" data-a="tab" data-t="new">Create a game</button></div>
-  <div class="card"><b>Step 2 of the build.</b><div class="m mt4">You can create games, see open games and join them. Score approvals and chat come next.</div></div>`; };
+  <div class="row mt8"><button class="big" data-a="tab" data-t="open">Find an open game</button><button class="big" data-a="tab" data-t="compete">Competitions</button></div>
+  ${ni ? `<div class="card ok-card mt12"><b>You have ${ni} game invitation${ni > 1 ? 's' : ''}.</b><div class="mt8"><button class="b" data-a="tab" data-t="games">See invitations</button></div></div>` : ''}
+  ${nx ? `<div class="m mt14">Your next game</div>${card(nx, 'games')}` : '<div class="card m mt12">You have no upcoming games. Create one or join an open game.</div>'}`;
+};
 
 function gamesTab() {
   const now = new Date(), l = S.mine;
@@ -336,6 +372,7 @@ function gamesTab() {
   if (S.ld.mine && !l) return h + '<p class="m center pad-s">Loading…</p>';
   if (!l) return h;
   const up = l.filter(g => new Date(g.ends_at) >= now), past = l.filter(g => new Date(g.ends_at) < now).reverse();
+  if ((S.invs || []).length) h += `<div class="m mt14">Invitations</div>` + S.invs.map(g => card(g, 'games')).join('');
   h += up.length ? up.map(g => card(g, 'games')).join('') : '<div class="card m">No upcoming games. Create one or join an open game.</div>';
   if (past.length) h += `<div class="m mt14">Past games</div>` + past.map(g => card(g, 'games')).join('');
   return h;
@@ -355,13 +392,12 @@ function gameTab() {
   if (!g) return `<div class="mt12">${back}</div>${errEl() || '<p class="m center pad-s">Loading…</p>'}`;
   const mem = isMember(g), fut = future(g), f = spots(g), link = safeLink(g.event_link);
   const cell = (t, s) => {
-    const all = (g.match_players || []).find(x => x.team === t && x.side === s);
+    const all = members(g).find(x => x.team === t && x.side === s);
     if (!all) return '<div class="cell"><span class="av o">+</span><span class="m">Open spot</span></div>';
-    const inv = all.invite === 'pending';
-    return `<button class="cell pcell" data-a="player" data-id="${esc(all.user_id)}"><span class="av${inv ? ' o' : ''}">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="m">${inv ? 'Invited' : 'Level ' + esc(lv(all.user_id))}</span></button>`;
+    return `<button class="cell pcell" data-a="player" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="m">Level ${esc(lv(all.user_id))}</span></button>`;
   };
   let act = '';
-  const inv = pending(g);
+  const inv = pending();
   if (g.status === 'cancelled') act = '<div class="m">This game was cancelled.</div>';
   else if (inv && fut) act = `<div class="card ok-card"><b>You are invited to this game.</b><div class="row mt8"><button class="b chip" aria-pressed="true" data-a="respond" data-id="${esc(g.id)}" data-ok="1">Accept</button><button class="b" data-a="respond" data-id="${esc(g.id)}" data-ok="0">Decline</button></div></div>`;
   else if (!mem && g.is_open && fut && f > 0) act = `<button class="big p" data-a="join" data-id="${esc(g.id)}">Join game</button>`;
@@ -377,8 +413,14 @@ function gameTab() {
     ${g.event_name ? `<div class="mt8">${esc(g.event_name)}</div>` : ''}${link ? `<div class="mt8"><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Event page</a></div>` : ''}</div>
     <div class="court"><div class="team"><div class="m tl">Team 1</div>${cell(1, 'left')}${cell(1, 'right')}</div><div class="team"><div class="m tl">Team 2</div>${cell(2, 'left')}${cell(2, 'right')}</div></div>
     <div class="mt12">${act}</div>
+    ${invitedHtml(g)}
     ${g.type === 'competitive' && g.status === 'scheduled' ? '<div class="m mt12">Competitive games change levels once the result is approved by the other team.</div>' : ''}
-    ${resultHtml(g)}${chatCard(g)}`;
+    ${resultHtml(g)}${mediaHtml(g)}${chatCard(g)}`;
+}
+function invitedHtml(g) {
+  const l = (S.invites || []).filter(i => g.created_by === S.uid || isMember(g) || i.user_id === S.uid);
+  if (!l.length || !isMember(g) && g.created_by !== S.uid) return '';
+  return `<div class="card"><b>Invited</b><div class="m mt4">Waiting for an answer. An invitation does not take a spot until it is accepted.</div>${l.map(i => `<div class="row sp prow"><span>${esc(nm(i.user_id))}</span><span class="m">Invited</span></div>`).join('')}</div>`;
 }
 function newTab() {
   const def = new Date(Date.now() + 864e5); def.setMinutes(0, 0, 0); def.setHours(def.getHours() + 1);
@@ -428,7 +470,7 @@ const relBtn = id => { const r = rel(id); return r === 'none' ? `<button class="
 function profileTab() {
   const p = S.profile, so = S.soc, pr = S.priv;
   const names = { female: 'Female', male: 'Male', non_binary: 'Non-binary', prefer_not_to_say: 'Prefer not to say' };
-  const sel = (id, label, opts, v) => `<label class="l" for="${id}">${label}</label><select id="${id}">${opts.map(o => `<option value="${o[0]}"${o[0] === (v || '') ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`;
+  const sel = (id, label, opts, v) => `<div><label class="l" for="${id}">${label}</label><select id="${id}">${opts.map(o => `<option value="${o[0]}"${o[0] === (v || '') ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div>`;
   let h = `<div class="card center mt12"><span class="av big-av">${esc(initialsOf(p))}</span><div class="t mt8">${esc(p.first_name)} ${esc(p.last_name)}</div><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div>
     <div class="level sm">${Number(p.level).toFixed(2)}</div><div class="m">${lbl(Number(p.level))}</div>${p.bio ? `<div class="mt8">${esc(p.bio)}</div>` : ''}
     <div class="row c w mt8">${p.hand ? `<span class="tag">${p.hand === 'left' ? 'Left-handed' : 'Right-handed'}</span>` : ''}${p.side ? `<span class="tag">${{ left: 'Plays left side', right: 'Plays right side', no_preference: 'Either side' }[p.side]}</span>` : ''}${p.nationality ? `<span class="tag">${esc(p.nationality)}</span>` : ''}</div></div>${errEl()}`;
@@ -454,6 +496,7 @@ function profileTab() {
     <form data-f="page" class="mt12" novalidate>${inp('pag', 'Age', 'number', `min="13" max="99" inputmode="numeric" value="${esc(p.age || '')}"`)}<button type="submit" class="b mt8">Change age</button></form>
     <form data-f="pgender" class="mt12" novalidate>${sel('pge', 'Gender', [['female', 'Female'], ['male', 'Male'], ['non_binary', 'Non-binary'], ['prefer_not_to_say', 'Prefer not to say']], pr && pr.gender)}<button type="submit" class="b mt8">Change gender</button></form>
     <div id="pamsg" class="msg" role="alert"></div></div>
+    ${helpHtml()}
     <button class="big mt12" data-a="logout">Log out</button>`;
   return h;
 }
@@ -465,13 +508,13 @@ function playerTab() {
   const blk = r === 'me' ? '' : r === 'blocked' ? `<button class="big" data-a="unblock" data-id="${esc(id)}">Unblock</button>` : S.cb === id ? `<div class="m mt12">Block ${esc(nm(id))}? They will not be able to join your games.</div><div class="row mt8"><button class="b" data-a="blockyes" data-id="${esc(id)}">Yes, block</button><button class="b" data-a="blockno">Cancel</button></div>` : `<button class="big" data-a="blockask" data-id="${esc(id)}">Block player</button>`;
   return `<div class="mt12">${back}</div>${errEl()}${S.flash ? '' : ''}<div class="card center"><span class="av big-av">${esc(initialsOf(d))}</span><div class="t mt8">${esc(d.first_name)} ${esc(d.last_name)}</div><div class="m">${esc(d.plays_at)} · ${esc(d.city)}, ${esc(d.country)}</div>
     <div class="level sm">${d.level === null ? '–' : Number(d.level).toFixed(2)}</div><div class="m">${d.level === null ? '' : lbl(Number(d.level))}</div>${d.bio ? `<div class="mt8">${esc(d.bio)}</div>` : ''}
-    <div class="row c w mt8">${d.hand ? `<span class="tag">${d.hand === 'left' ? 'Left-handed' : 'Right-handed'}</span>` : ''}${d.side ? `<span class="tag">${{ left: 'Plays left side', right: 'Plays right side', no_preference: 'Either side' }[d.side]}</span>` : ''}${d.club ? `<span class="tag">${esc(d.club)}</span>` : ''}${d.nationality ? `<span class="tag">${esc(d.nationality)}</span>` : ''}</div></div>
+    <div class="row c w mt8">${d.hand ? `<span class="tag">${d.hand === 'left' ? 'Left-handed' : 'Right-handed'}</span>` : ''}${d.side ? `<span class="tag">${{ left: 'Plays left side', right: 'Plays right side', no_preference: 'Either side' }[d.side]}</span>` : ''}${S.pcoach && S.pcoach.verified ? `<span class="tag">Coach · ${esc(S.pcoach.specialties)} · ${esc(Number(S.pcoach.price_per_hour).toFixed(0))} €/h</span>` : ''}${d.club ? `<span class="tag">${esc(d.club)}</span>` : ''}${d.nationality ? `<span class="tag">${esc(d.nationality)}</span>` : ''}</div></div>
     <div class="mt12">${btn}</div><div class="mt8">${blk}</div>`;
 }
 function inviteHtml(g) {
   if (!S.soc) { loadSocial(); return ''; }
   if (!S.inviting) return `<button class="big p" data-a="inviteopen">Invite a friend</button>`;
-  const here = new Set((g.match_players || []).map(p => p.user_id)), cand = S.soc.friends.filter(id => !here.has(id));
+  const here = new Set((g.match_players || []).map(p => p.user_id).concat((S.invites || []).map(i => i.user_id))), cand = S.soc.friends.filter(id => !here.has(id));
   return `<div class="card"><div class="row sp"><b>Invite a friend</b><button class="b" data-a="inviteclose">Close</button></div>${cand.length ? cand.map(id => prow(id, `<button class="b" data-a="invite" data-id="${esc(id)}">Invite</button>`)).join('') : '<div class="m mt8">No friends to invite. Add friends in the Profile tab.</div>'}</div>`;
 }
 const friendDel = id => sb.from('friendships').delete().or(`and(user_id.eq.${S.uid},friend_id.eq.${id}),and(user_id.eq.${id},friend_id.eq.${S.uid})`);
@@ -484,6 +527,195 @@ async function changeField(field, value) {
 }
 async function afterSocial(msg) { S.flash = msg || null; await loadSocial(); }
 
+
+/* ---------- photos and videos ---------- */
+const PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }, VIDEO_TYPES = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
+const SLOTS = [['team1', 'Team 1'], ['team2', 'Team 2'], ['net', 'Everyone at the net']];
+async function loadMedia(id) {
+  const r = await sb.from('match_media').select('id,kind,slot,storage_path,uploaded_by').eq('match_id', id).order('id', { ascending: true });
+  if (r.error) { S.media = []; return; }
+  const rows = r.data || [];
+  if (rows.length) {
+    const s = await sb.storage.from('match-media').createSignedUrls(rows.map(x => x.storage_path), 3600);
+    const map = {}; ((s && s.data) || []).forEach(x => { if (x && x.signedUrl) map[x.path] = x.signedUrl; });
+    rows.forEach(x => { x.url = map[x.storage_path] || ''; });
+  }
+  S.media = rows; await loadIds(rows.map(x => x.uploaded_by));
+}
+const httpsUrl = u => /^https:\/\//i.test(u || '') ? u : '';
+function mediaHtml(g) {
+  if (g.status === 'cancelled') return '';
+  const mem = isMember(g), started = new Date(g.starts_at) <= new Date(), photos = S.media.filter(x => x.kind === 'photo'), vids = S.media.filter(x => x.kind === 'video');
+  if (!mem && !S.media.length) return '';
+  const can = mem && started;
+  const file = (kind, slot, label) => `<label class="b filebtn${S.upl ? ' dis' : ''}">${S.upl ? 'Uploading…' : label}<input class="vh" type="file" accept="${kind === 'photo' ? 'image/jpeg,image/png,image/webp' : 'video/mp4,video/quicktime,video/webm'}" data-up="${kind}"${slot ? ` data-slot="${slot}"` : ''}${S.upl ? ' disabled' : ''}></label>`;
+  const tile = x => `<div class="mtile">${x.url ? `<img src="${esc(httpsUrl(x.url))}" alt="Game photo" loading="lazy">` : '<div class="m center pad-s">Photo unavailable</div>'}${x.uploaded_by === S.uid ? `<button class="b mrm" data-a="rmmedia" data-id="${x.id}" aria-label="Remove photo">Remove</button>` : ''}</div>`;
+  let h = '<div class="card"><b>Photos and videos</b>';
+  if (mem && !started) h += '<div class="m mt4">You can add photos and videos once the game starts.</div>';
+  h += '<div class="mgrid mt8">' + SLOTS.map(([k, label]) => { const x = photos.find(p => p.slot === k); return `<div><div class="m">${label}</div>${x ? tile(x) : can ? `<div class="mtile empty">${file('photo', k, 'Add photo')}</div>` : '<div class="mtile empty m">–</div>'}</div>`; }).join('') + '</div>';
+  h += `<div class="m mt12">Videos (${vids.length} of 3)</div>` + vids.map(x => `<div class="mt8">${x.url ? `<video controls preload="metadata" playsinline src="${esc(httpsUrl(x.url))}"></video>` : '<div class="m">Video unavailable</div>'}<div class="row sp"><span class="m">Added by ${esc(nm(x.uploaded_by))}</span>${x.uploaded_by === S.uid ? `<button class="b" data-a="rmmedia" data-id="${x.id}">Remove</button>` : ''}</div></div>`).join('');
+  if (can && vids.length < 3) h += `<div class="mt8">${file('video', '', 'Add video')}</div>`;
+  return h + '<div id="mediamsg" class="msg" role="alert"></div></div>';
+}
+async function uploadMedia(input) {
+  const f = input.files && input.files[0], kind = input.dataset.up, slot = input.dataset.slot || null, m = document.getElementById('mediamsg'), g = S.cur;
+  input.value = ''; if (!f || !g || S.upl) return;
+  const types = kind === 'photo' ? PHOTO_TYPES : VIDEO_TYPES, ext = types[f.type], max = kind === 'photo' ? 10 * 1048576 : 50 * 1048576;
+  const say2 = s => { if (m) m.textContent = s; };
+  if (!['photo', 'video'].includes(kind) || (kind === 'photo' && !SLOTS.some(x => x[0] === slot))) return;
+  if (!ext) return say2(kind === 'photo' ? 'Use a JPG, PNG or WebP photo.' : 'Use an MP4, MOV or WebM video.');
+  if (f.size > max) return say2(`That file is too big. The limit is ${kind === 'photo' ? '10' : '50'} MB.`);
+  S.upl = true; render();
+  const path = `${g.id}/${S.uid}/${crypto.randomUUID()}.${ext}`;
+  const up = await sb.storage.from('match-media').upload(path, f, { contentType: f.type, upsert: false });
+  let err = up.error ? 'The upload failed. Please try again.' : null;
+  if (!err) { const r = await sb.rpc('add_match_media', { mid: g.id, k: kind, s: slot, path }); if (r.error) { err = rpcErr(r.error); await sb.storage.from('match-media').remove([path]); } }
+  S.upl = false; S.err = err; if (!err) S.flash = kind === 'photo' ? 'Photo added.' : 'Video added.';
+  await loadOne(g.id, !!err);
+}
+
+/* ---------- competitions ---------- */
+const CK = { league: 'League', tournament: 'Tournament', mix: 'Mix', free: 'Free' };
+const CDESC = { league: 'Everyone plays over several rounds and a table ranks the players.', tournament: 'Knockout rounds. Teams go through until the final.', mix: 'Partners change every round. A table ranks each player.', free: 'Add matches whenever you like and keep a table.' };
+const STAGE = { league: 'round', tournament: 'knockout', mix: 'round', free: 'free' };
+const KO = ['Round of 16', 'Quarterfinal', 'Semifinal', 'Final'];
+async function loadComps() {
+  const r = await sb.from('competitions').select('id,organizer_id,kind,name,created_at,competition_players(user_id)').order('created_at', { ascending: false });
+  if (r.error) { S.err = 'We could not load your competitions.'; S.comps = S.comps || []; return render(); }
+  S.comps = r.data || []; await loadIds(S.comps.map(c => c.organizer_id)); S.err = null; render();
+}
+async function loadComp(id) {
+  const [c, p, m] = await Promise.all([
+    sb.from('competitions').select('id,organizer_id,kind,name,created_at').eq('id', id).maybeSingle(),
+    sb.from('competition_players').select('user_id').eq('competition_id', id),
+    sb.from('competition_matches').select('id,stage,round_name,team_a,team_b,sets,position').eq('competition_id', id).order('position', { ascending: true })
+  ]);
+  if (c.error || !c.data) { S.comp = null; S.err = 'This competition is not available.'; return render(); }
+  const players = (p.data || []).map(x => x.user_id); await loadIds(players.concat(c.data.organizer_id));
+  S.comp = { c: c.data, players, matches: m.data || [] }; S.err = null; render();
+}
+const teamTxt = ids => (ids || []).map(nm).join(' & ');
+const wonSets = s => (s || []).filter(x => x[0] > x[1]).length;
+function standings(cp) {
+  const T = {}; cp.players.forEach(id => { T[id] = { id, p: 0, w: 0, l: 0, sf: 0, sa: 0, gf: 0, ga: 0 }; });
+  cp.matches.forEach(m => {
+    if (!m.sets) return;
+    const a = wonSets(m.sets), b = m.sets.length - a, ga = m.sets.reduce((x, s) => x + s[0], 0), gb = m.sets.reduce((x, s) => x + s[1], 0);
+    const upd = (ids, won, sf, sa, gf, gg) => (ids || []).forEach(id => { const r = T[id]; if (!r) return; r.p++; if (won) r.w++; else r.l++; r.sf += sf; r.sa += sa; r.gf += gf; r.ga += gg; });
+    upd(m.team_a, a > b, a, b, ga, gb); upd(m.team_b, b > a, b, a, gb, ga);
+  });
+  return Object.values(T).map(r => Object.assign(r, { pts: r.w * 3 })).sort((x, y) => y.pts - x.pts || (y.sf - y.sa) - (x.sf - x.sa) || (y.gf - y.ga) - (x.gf - x.ga) || nm(x.id).localeCompare(nm(y.id)));
+}
+function compListTab() {
+  let h = `<div class="row sp mt12"><div class="t">Competitions</div><button class="b" data-a="tab" data-t="compnew">New competition</button></div>${errEl()}`;
+  if (!S.comps) return h + '<p class="m center pad-s">Loading…</p>';
+  return h + (S.comps.map(c => `<div class="card click" role="button" tabindex="0" data-a="comp" data-id="${esc(c.id)}"><div class="row sp"><b>${esc(c.name)}</b><span class="tag">${esc(CK[c.kind] || c.kind)}</span></div>
+    <div class="m mt4">${c.organizer_id === S.uid ? 'You organize this' : 'Organized by ' + esc(nm(c.organizer_id))} · ${(c.competition_players || []).length} players</div></div>`).join('') || '<div class="card m">No competitions yet. Create one with your friends.</div>');
+}
+function compNewTab() {
+  const fr = S.soc ? S.soc.friends : null;
+  return `<form data-f="compnew" novalidate><div class="row sp mt12"><div class="t">New competition</div><button type="button" class="b" data-a="tab" data-t="compete">Cancel</button></div>
+    ${inp('cn', 'Name', 'text', 'maxlength="40"')}
+    <label class="l" for="ck">Type</label><select id="ck">${Object.keys(CK).map(k => `<option value="${k}">${CK[k]}</option>`).join('')}</select>
+    <div class="m mt4">${Object.keys(CK).map(k => CK[k] + ': ' + CDESC[k]).join(' ')}</div>
+    <div class="card"><b>Players</b><div class="m mt4">You are in automatically. Choose at least 3 friends.</div>
+    ${fr === null ? '<p class="m">Loading…</p>' : fr.length ? fr.map(id => `<label class="row prow"><input type="checkbox" class="chk cf" id="cf-${esc(id)}" data-id="${esc(id)}"><span class="av">${esc(ini(id))}</span><span class="grow"><b>${esc(nm(id))}</b><span class="m block">Level ${esc(lv(id))}</span></span></label>`).join('') : '<div class="m mt8">You have no friends yet. Add friends in the Profile tab first.</div>'}</div>
+    ${msgEl()}<button type="submit" class="big p">Create competition</button></form>`;
+}
+function compView() {
+  const back = `<button class="b" data-a="tab" data-t="compete">← Back</button>`, cp = S.comp;
+  if (!cp) return `<div class="mt12">${back}</div>${errEl() || '<p class="m center pad-s">Loading…</p>'}`;
+  const c = cp.c, org = c.organizer_id === S.uid;
+  const opts = cp.players.map(id => `<option value="${esc(id)}">${esc(nm(id))}</option>`).join('');
+  const sets3 = n => `<div class="setrow"><span class="m">Set ${n}</span><input id="s${n}a" type="number" min="0" max="7" inputmode="numeric" aria-label="Set ${n} team A"><span>–</span><input id="s${n}b" type="number" min="0" max="7" inputmode="numeric" aria-label="Set ${n} team B"></div>`;
+  const mrow = m => {
+    const wa = m.sets && wonSets(m.sets) > m.sets.length - wonSets(m.sets), wb = m.sets && m.sets.length - wonSets(m.sets) > wonSets(m.sets);
+    let ctl = '';
+    if (org) {
+      if (S.compEdit === m.id) ctl = `<form data-f="cscore" class="mt8" novalidate><div class="m">Team A on the left, Team B on the right.</div>${sets3(1)}${sets3(2)}${sets3(3)}${msgEl()}<div class="row mt8"><button type="submit" class="b chip" aria-pressed="true">Save result</button><button type="button" class="b" data-a="ceditno">Cancel</button></div></form>`;
+      else if (S.cmDel === m.id) ctl = `<div class="m mt8">Remove this match?</div><div class="row mt8"><button class="b" data-a="cmdelyes" data-id="${esc(m.id)}">Yes, remove</button><button class="b" data-a="cmdelno">No</button></div>`;
+      else ctl = `<div class="row mt8"><button class="b" data-a="cedit" data-id="${esc(m.id)}">${m.sets ? 'Change result' : 'Add result'}</button><button class="b" data-a="cmdel" data-id="${esc(m.id)}">Remove</button></div>`;
+    }
+    return `<div class="cm"><div class="grow"><span class="${wa ? 'win' : ''}">${esc(teamTxt(m.team_a))}</span> <span class="m">vs</span> <span class="${wb ? 'win' : ''}">${esc(teamTxt(m.team_b))}</span></div>
+      ${m.sets ? `<div class="big-score sm mt4">${esc(setsTxt(m.sets))}</div>` : '<div class="m mt4">No result yet.</div>'}${ctl}</div>`;
+  };
+  let h = `<div class="mt12">${back}</div>${errEl()}<div class="card"><div class="row sp"><div class="t">${esc(c.name)}</div><span class="tag">${esc(CK[c.kind] || c.kind)}</span></div>
+    <div class="m mt4">${org ? 'You organize this competition.' : 'Organized by ' + esc(nm(c.organizer_id)) + '.'} ${cp.players.length} players.</div><div class="m mt4">${esc(CDESC[c.kind] || '')}</div></div>`;
+  if (c.kind === 'tournament') {
+    const fin = cp.matches.find(m => m.round_name === 'Final' && m.sets && wonSets(m.sets) !== m.sets.length - wonSets(m.sets));
+    if (fin) h += `<div class="card ok-card"><b>Champions: ${esc(teamTxt(wonSets(fin.sets) > fin.sets.length - wonSets(fin.sets) ? fin.team_a : fin.team_b))}</b></div>`;
+    const rounds = [...new Set(cp.matches.map(m => m.round_name))].sort((a, b) => (KO.indexOf(a) + 1 || 99) - (KO.indexOf(b) + 1 || 99));
+    h += rounds.length ? rounds.map(r => `<div class="m mt14">${esc(r || 'Matches')}</div>` + cp.matches.filter(m => m.round_name === r).map(mrow).join('')).join('') : '<div class="card m">No matches yet.</div>';
+  } else {
+    const st = standings(cp);
+    h += `<div class="card"><b>Table</b><div class="m mt4">3 points for a win.</div><div class="tbl mt8"><div class="tr th"><span>#</span><span class="nmc">Player</span><span>P</span><span>W</span><span>L</span><span>Sets</span><span>Pts</span></div>
+      ${st.map((r, i) => `<div class="tr"><span>${i + 1}</span><span class="nmc">${esc(nm(r.id))}</span><span>${r.p}</span><span>${r.w}</span><span>${r.l}</span><span>${r.sf}–${r.sa}</span><b>${r.pts}</b></div>`).join('')}</div></div>`;
+    const rounds = [...new Set(cp.matches.map(m => m.round_name))];
+    h += rounds.length ? rounds.map(r => `<div class="m mt14">${esc(r || 'Matches')}</div>` + cp.matches.filter(m => m.round_name === r).map(mrow).join('')).join('') : '<div class="card m">No matches yet.</div>';
+  }
+  if (org) {
+    const sel = (id, label, opt) => `<div><label class="l" for="${id}">${label}</label><select id="${id}"><option value="">${opt ? '—' : 'Choose'}</option>${opts}</select></div>`;
+    const nextRound = Math.min(30, Math.max(1, ...cp.matches.map(m => parseInt((m.round_name || '').replace(/\D/g, ''), 10) || 1)));
+    h += `<form class="card" data-f="cadd" novalidate><b>Add a match</b>
+      ${c.kind === 'tournament' ? `<label class="l" for="cr">Round</label><select id="cr">${KO.map(r => `<option>${r}</option>`).join('')}</select>` : `<label class="l" for="cr">Round number</label><input id="cr" type="number" min="1" max="30" inputmode="numeric" value="${nextRound}">`}
+      <div class="m mt8">Team A</div><div class="two">${sel('ca1', 'Player 1', false)}${sel('ca2', 'Player 2 (optional)', true)}</div>
+      <div class="m mt8">Team B</div><div class="two">${sel('cb1', 'Player 1', false)}${sel('cb2', 'Player 2 (optional)', true)}</div>
+      <div id="camsg" class="msg" role="alert"></div><button type="submit" class="big p">Add match</button></form>`;
+    h += S.cdel ? `<div class="card"><div class="m">Delete this competition and all its matches?</div><div class="row mt8"><button class="b" data-a="cdelyes">Yes, delete</button><button class="b" data-a="cdelno">No</button></div></div>` : `<button class="big mt12" data-a="cdelask">Delete competition</button>`;
+  }
+  h += `<div class="card"><b>Players</b>${cp.players.map(id => `<div class="row sp prow"><span>${esc(nm(id))}</span><span class="m">Level ${esc(lv(id))}</span></div>`).join('')}</div>`;
+  return h;
+}
+
+/* ---------- help, coach request, admin ---------- */
+const FBT = ['Feedback', 'Report a problem', 'Ask a question'], STTXT = { new: 'Sent', answered: 'Answered', closed: 'Closed' };
+async function loadHelp() {
+  const [f, cr, cp] = await Promise.all([
+    sb.from('feedback_messages').select('id,type,body,status,reply,created_at').eq('user_id', S.uid).order('created_at', { ascending: false }).limit(10),
+    sb.from('change_requests').select('id,field,status').eq('user_id', S.uid).eq('field', 'coach').order('created_at', { ascending: false }).limit(5),
+    sb.from('coach_profiles').select('specialties,languages,price_per_hour,verified').eq('user_id', S.uid).maybeSingle()
+  ]);
+  S.fb = f.data || []; S.myreq = cr.data || []; S.coach = cp.data || null; render();
+}
+function helpHtml() {
+  let h = `<form class="card" data-f="fb" novalidate><b>Contact the PLAYSELF team</b><div class="m mt4">Send feedback, report a problem or ask a question. Replies arrive in your alerts.</div>
+    <label class="l" for="fbt">Type</label><select id="fbt">${FBT.map(x => `<option>${x}</option>`).join('')}</select>
+    <label class="l" for="fbb">Message</label><textarea id="fbb" rows="3" maxlength="500"></textarea>
+    <div id="fbmsg" class="msg" role="alert"></div><button type="submit" class="big p">Send message</button>`;
+  if (S.fb && S.fb.length) h += `<div class="m mt12">Your messages</div>` + S.fb.map(f => `<div class="prow"><div class="row sp"><span class="tag">${esc(f.type)}</span><span class="m">${esc(STTXT[f.status] || f.status)}</span></div><div class="mt4">${esc(f.body)}</div>${f.reply ? `<div class="reply mt4"><b>PLAYSELF team:</b> ${esc(f.reply)}</div>` : ''}</div>`).join('');
+  h += '</form>';
+  const c = S.coach, rq = S.myreq || [], pend = rq.find(r => r.status === 'pending'), rej = rq[0] && rq[0].status === 'rejected';
+  if (c && c.verified) h += `<div class="card"><div class="row sp"><b>Coach</b><span class="tag">Verified</span></div><div class="mt8">${esc(c.specialties)}</div><div class="m">${c.languages ? esc(c.languages) + ' · ' : ''}${esc(Number(c.price_per_hour).toFixed(0))} € per hour</div></div>`;
+  else if (pend) h += `<div class="card"><b>Coach request</b><div class="m mt4">Sent to the PLAYSELF team. You will get an alert with the answer.</div></div>`;
+  else h += `<form class="card" data-f="coach" novalidate><b>Are you a coach?</b><div class="m mt4">Ask the PLAYSELF team to verify you as a coach. Other players will see you as a coach on your profile.</div>${rej ? '<div class="m mt4">Your last request was not approved. You can send a new one.</div>' : ''}
+    ${inp('csp', 'Specialties', 'text', 'maxlength="80" placeholder="For example: beginners, smash, juniors"')}${inp('clg', 'Languages (optional)', 'text', 'maxlength="60"')}${inp('cpr', 'Price per hour (€)', 'number', 'min="0" max="500" inputmode="decimal"')}
+    <div id="comsg" class="msg" role="alert"></div><button type="submit" class="big">Request coach status</button></form>`;
+  if (S.isAdmin) h += `<button class="big mt12" data-a="tab" data-t="admin">Open the admin console</button>`;
+  return h;
+}
+const FLD = { name: 'Name', age: 'Age', gender: 'Gender', birth_date: 'Birth date', coach: 'Coach verification' };
+async function loadAdmin() {
+  const [rq, fb] = await Promise.all([
+    sb.from('change_requests').select('id,user_id,field,old_value,new_value,extra,created_at').eq('status', 'pending').order('created_at', { ascending: true }).limit(50),
+    sb.from('feedback_messages').select('id,user_id,type,body,status,reply,created_at').neq('status', 'closed').order('created_at', { ascending: false }).limit(50)
+  ]);
+  if (rq.error || fb.error) { S.err = 'We could not load the admin console.'; S.adm = S.adm || { rq: [], fb: [] }; return render(); }
+  S.adm = { rq: rq.data || [], fb: fb.data || [] }; await loadIds(S.adm.rq.map(r => r.user_id).concat(S.adm.fb.map(f => f.user_id))); S.err = null; render();
+}
+function adminTab() {
+  const back = `<button class="b" data-a="tab" data-t="profile">← Back</button>`, a = S.adm;
+  if (!S.isAdmin) return `<div class="mt12">${back}</div><div class="card m">You do not have access to this page.</div>`;
+  if (!a) return `<div class="mt12">${back}</div>${errEl() || '<p class="m center pad-s">Loading…</p>'}`;
+  const val2 = r => r.field === 'coach' ? `${esc((r.extra && r.extra.specialties) || '')} · ${esc((r.extra && r.extra.languages) || '')} · ${esc((r.extra && r.extra.price) ?? '')} €/h` : `${esc(r.old_value || '–')} → <b>${esc(r.new_value)}</b>`;
+  let h = `<div class="row sp mt12"><div class="t">Admin console</div>${back}</div>${errEl()}<div class="m mt14">Approvals waiting (${a.rq.length})</div>`;
+  h += a.rq.map(r => `<div class="card"><div class="row sp"><b>${esc(nm(r.user_id))}</b><span class="tag">${esc(FLD[r.field] || r.field)}</span></div><div class="mt8">${val2(r)}</div>
+    <div class="row mt8"><button class="b chip" aria-pressed="true" data-a="cdecide" data-id="${r.id}" data-ok="1">Approve</button><button class="b" data-a="cdecide" data-id="${r.id}" data-ok="0">Reject</button></div></div>`).join('') || '<div class="card m">Nothing waiting.</div>';
+  h += `<div class="m mt14">Messages from players (${a.fb.length})</div>`;
+  h += a.fb.map(f => `<div class="card"><div class="row sp"><b>${esc(nm(f.user_id))}</b><span class="tag">${esc(f.type)}</span></div><div class="mt8">${esc(f.body)}</div>${f.reply ? `<div class="reply mt8"><b>Reply:</b> ${esc(f.reply)}</div>` : ''}
+    ${S.replyId === f.id ? `<form data-f="fbreply" class="mt8" novalidate><textarea id="rtext" rows="3" maxlength="500" aria-label="Reply"></textarea>${msgEl()}<div class="row mt8"><button type="submit" class="b chip" aria-pressed="true">Send reply</button><button type="button" class="b" data-a="freplyno">Cancel</button></div></form>`
+      : `<div class="row mt8"><button class="b" data-a="freply" data-id="${f.id}">Reply</button><button class="b" data-a="fclose" data-id="${f.id}">Close</button></div>`}</div>`).join('') || '<div class="card m">No open messages.</div>';
+  return h;
+}
 /* ---------- auth flow ---------- */
 function friendly(err) {
   const m = (err && err.message || '').toLowerCase();
@@ -505,7 +737,8 @@ async function loadProfile() {
   if (error || !data) return go('error', { t: 'We could not load your profile.' });
   S.profile = data;
   if (data.level === null) { S.ans = {}; S.step = 'q'; return go('level'); }
-  go('home'); startPoll();
+  const ad = await sb.rpc('is_admin'); S.isAdmin = ad.data === true;
+  go('home'); startPoll(); loadGames('mine');
 }
 
 async function onAuth(ev, session) {
@@ -525,7 +758,7 @@ sb.auth.onAuthStateChange((ev, session) => { setTimeout(() => onAuth(ev, session
 const actions = {
   toentry: () => go('entry'), tosignup: () => go('signup'), toforgot: () => go('forgot'),
   social: () => say(C.SOCIAL_LOGIN ? 'Redirecting…' : 'Google and Apple sign-in are not switched on yet. Please use your email for now.'),
-  logout: async () => { stopChat(); if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } S.unread = 0; S.notes = null; S.soc = null; S.sr = null; S.priv = null; S.pvd = null; await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
+  logout: async () => { stopChat(); if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } S.unread = 0; S.notes = null; S.soc = null; S.sr = null; S.priv = null; S.pvd = null; S.isAdmin = false; S.adm = null; S.comps = null; S.comp = null; S.fb = null; S.coach = null; S.myreq = null; S.invs = []; S.invites = []; await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
   tab: d => tab(d.t),
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
   game: d => { stopChat(); S.tab = 'game'; S.from = d.from === 'open' ? 'open' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; render(); loadOne(d.id); },
@@ -533,11 +766,13 @@ const actions = {
   player: async d => {
     if (!isUuid(d.id)) return;
     stopChat(); if (S.tab !== 'player') S.prevTab = S.tab === 'game' ? (S.from || 'games') : S.tab;
-    S.tab = 'player'; S.pv = d.id; S.pvd = null; S.err = null; S.flash = null; S.cb = null; render();
+    S.tab = 'player'; S.pv = d.id; S.pvd = null; S.pcoach = null; S.err = null; S.flash = null; S.cb = null; render();
     if (!S.soc) loadSocial();
     const r = await sb.from('profiles').select('id,first_name,last_name,plays_at,city,country,level,bio,hand,side,nationality,club').eq('id', d.id).maybeSingle();
     if (r.error || !r.data) { S.err = 'This player is not available.'; return render(); }
     S.pvd = r.data; S.pf[d.id] = Object.assign({}, S.pf[d.id] || {}, r.data); render();
+    const cpr = await sb.from('coach_profiles').select('specialties,price_per_hour,verified').eq('user_id', d.id).maybeSingle();
+    if (!cpr.error && cpr.data && S.pv === d.id) { S.pcoach = cpr.data; render(); }
   },
   addf: async d => {
     if (!isUuid(d.id)) return; busy(true); const { error } = await sb.rpc('request_friend', { p_user: d.id }); busy(false);
@@ -559,6 +794,41 @@ const actions = {
     await friendDel(d.id); await afterSocial('Player blocked.');
   },
   unblock: async d => { if (!isUuid(d.id)) return; await sb.from('blacklist').delete().eq('user_id', S.uid).eq('blocked_id', d.id); await afterSocial('Player unblocked.'); },
+  rmmedia: async d => {
+    const r = await sb.rpc('remove_match_media', { p_id: Number(d.id) });
+    if (r.error) { S.err = rpcErr(r.error); return render(); }
+    if (typeof r.data === 'string') await sb.storage.from('match-media').remove([r.data]);
+    S.flash = 'Removed.'; await loadOne(S.cur.id);
+  },
+  comp: d => { if (!isUuid(d.id)) return; stopChat(); S.tab = 'comp'; S.comp = null; S.compEdit = null; S.cmDel = null; S.cdel = false; S.err = null; S.flash = null; render(); loadComp(d.id); },
+  cedit: d => { S.compEdit = d.id; S.cmDel = null; render(); },
+  ceditno: () => { S.compEdit = null; render(); },
+  cmdel: d => { S.cmDel = d.id; S.compEdit = null; render(); },
+  cmdelno: () => { S.cmDel = null; render(); },
+  cmdelyes: async d => {
+    if (!isUuid(d.id)) return; busy(true); const { error } = await sb.rpc('remove_competition_match', { cmid: d.id }); busy(false); S.cmDel = null;
+    if (error) { S.err = rpcErr(error); return render(); }
+    S.flash = 'Match removed.'; await loadComp(S.comp.c.id);
+  },
+  cdelask: () => { S.cdel = true; render(); },
+  cdelno: () => { S.cdel = false; render(); },
+  cdelyes: async () => {
+    busy(true); const { error } = await sb.rpc('delete_competition', { cid: S.comp.c.id }); busy(false); S.cdel = false;
+    if (error) { S.err = rpcErr(error); return render(); }
+    S.comps = null; tab('compete'); S.flash = 'Competition deleted.'; render();
+  },
+  cdecide: async d => {
+    busy(true); const { error } = await sb.rpc('decide_change_request', { rid: Number(d.id), p_ok: d.ok === '1' }); busy(false);
+    if (error) { S.err = 'We could not save the decision. It may already be decided.'; await loadAdmin(); return; }
+    S.flash = d.ok === '1' ? 'Approved.' : 'Rejected.'; await loadAdmin();
+  },
+  freply: d => { S.replyId = Number(d.id); render(); },
+  freplyno: () => { S.replyId = null; render(); },
+  fclose: async d => {
+    busy(true); const { error } = await sb.rpc('admin_feedback', { fid: Number(d.id), p_reply: null, p_status: 'closed' }); busy(false);
+    if (error) { S.err = 'We could not close this message.'; return render(); }
+    S.flash = 'Closed.'; await loadAdmin();
+  },
   inviteopen: () => { S.inviting = true; render(); },
   inviteclose: () => { S.inviting = false; render(); },
   invite: async d => {
@@ -648,6 +918,66 @@ const forms = {
     await changeField('age', String(a));
   },
   pgender: async () => { const g = val('pge'); if (!['female', 'male', 'non_binary', 'prefer_not_to_say'].includes(g)) return; await changeField('gender', g); },
+  compnew: async () => {
+    const name = val('cn'), kind = val('ck'), ids = [...document.querySelectorAll('input.cf:checked')].map(e => e.dataset.id).filter(isUuid), total = ids.length + 1;
+    if (!name || name.length > 40) return say('Enter a name of up to 40 characters.');
+    if (!CK[kind]) return say('Choose the type.');
+    if (total < 4) return say('Choose at least 3 friends. With you, that makes 4 players.');
+    if (total > 32) return say('A competition can have up to 32 players.');
+    if (kind === 'tournament' && total % 2) return say('Tournaments need an even number of players, counting you.');
+    busy(true); const { data, error } = await sb.rpc('create_competition', { p_kind: kind, p_format: kind, p_name: name, p_players: ids }); busy(false);
+    if (error) return say(rpcErr(error));
+    S.comps = null; S.tab = 'comp'; S.comp = null; S.flash = 'Competition created.'; render(); loadComp(data);
+  },
+  cadd: async () => {
+    const e = document.getElementById('camsg'), c = S.comp.c, a = [val('ca1'), val('ca2')].filter(Boolean), b = [val('cb1'), val('cb2')].filter(Boolean);
+    let round;
+    if (c.kind === 'tournament') { round = val('cr'); if (!KO.includes(round)) return void (e.textContent = 'Choose the round.'); }
+    else { const n = parseInt(val('cr'), 10); if (!(n >= 1 && n <= 30)) return void (e.textContent = 'Round number from 1 to 30.'); round = 'Round ' + n; }
+    if (!a.length || a.length !== b.length) { e.textContent = 'Each team needs the same number of players, one or two.'; return; }
+    if (new Set(a.concat(b)).size !== a.length * 2 || !a.concat(b).every(isUuid)) { e.textContent = 'A player cannot be in both teams or twice in one team.'; return; }
+    busy(true); const { error } = await sb.rpc('add_competition_match', { cid: c.id, p_stage: STAGE[c.kind], p_round: round, a, b }); busy(false);
+    if (error) { e.textContent = rpcErr(error); return; }
+    S.flash = 'Match added.'; await loadComp(c.id);
+  },
+  cscore: async () => {
+    const sets = [];
+    for (const n of [1, 2, 3]) {
+      const a = document.getElementById('s' + n + 'a').value.trim(), b = document.getElementById('s' + n + 'b').value.trim();
+      if (!a && !b) continue;
+      const x = Number(a), y = Number(b);
+      if (a === '' || b === '' || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 7 || y < 0 || y > 7 || x === y) return say(`Check set ${n}: scores from 0 to 7, and a set cannot be tied.`);
+      sets.push([x, y]);
+    }
+    if (!sets.length) return say('Enter the result.');
+    if (sets.filter(s => s[0] > s[1]).length * 2 === sets.length) return say('The sets cannot be level. One team must win more sets.');
+    busy(true); const { error } = await sb.rpc('set_competition_result', { cmid: S.compEdit, p_sets: sets }); busy(false);
+    if (error) return say(rpcErr(error));
+    S.compEdit = null; S.flash = 'Result saved.'; await loadComp(S.comp.c.id);
+  },
+  fb: async () => {
+    const e = document.getElementById('fbmsg'), ty = val('fbt'), body = val('fbb');
+    if (!FBT.includes(ty) || !body) { e.textContent = 'Write your message first.'; return; }
+    if (body.length > 500) { e.textContent = 'Messages can have up to 500 characters.'; return; }
+    busy(true); const { error } = await sb.rpc('send_feedback', { p_type: ty, p_body: body }); busy(false);
+    if (error) { e.textContent = rpcErr(error); return; }
+    S.flash = 'Message sent. Thank you.'; await loadHelp();
+  },
+  coach: async () => {
+    const e = document.getElementById('comsg'), sp = val('csp'), lg = val('clg'), pr = Number(val('cpr'));
+    if (!sp || sp.length > 80) { e.textContent = 'Write your specialties in up to 80 characters.'; return; }
+    if (lg.length > 60) { e.textContent = 'The languages are too long.'; return; }
+    if (val('cpr') === '' || !(pr >= 0 && pr <= 500)) { e.textContent = 'The price must be between 0 and 500.'; return; }
+    busy(true); const { error } = await sb.rpc('request_coach', { p_spec: sp, p_lang: lg, p_price: pr }); busy(false);
+    if (error) { e.textContent = rpcErr(error); return; }
+    S.flash = 'Request sent to the PLAYSELF team.'; await loadHelp();
+  },
+  fbreply: async () => {
+    const text = val('rtext'); if (!text) return say('Write a reply.'); if (text.length > 500) return say('Replies can have up to 500 characters.');
+    busy(true); const { error } = await sb.rpc('admin_feedback', { fid: S.replyId, p_reply: text, p_status: 'answered' }); busy(false);
+    if (error) return say('We could not send the reply.');
+    S.replyId = null; S.flash = 'Reply sent.'; await loadAdmin();
+  },
   score: async () => {
     const sets = [];
     for (const n of [1, 2, 3]) {
@@ -747,6 +1077,7 @@ document.addEventListener('click', e => {
   const fn = actions[t.dataset.a];
   if (fn) fn(t.dataset);
 });
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('input[type=file][data-up]')) uploadMedia(e.target); });
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.card.click[data-a]')) { e.preventDefault(); e.target.click(); }
 });
@@ -765,7 +1096,7 @@ async function idleCheck() {
 }
 setInterval(idleCheck, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') idleCheck(); });
-window.PSG_BUSY = () => ['level', 'signup', 'forgot', 'recover'].includes(S.view) || S.tab === 'new' || S.busy;
+window.PSG_BUSY = () => ['level', 'signup', 'forgot', 'recover'].includes(S.view) || S.tab === 'new' || S.tab === 'compnew' || S.busy;
 
 render();
 // If there is no auth event at all (no saved session), fall back to the entry screen.
