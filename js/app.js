@@ -772,22 +772,22 @@ async function loadYt() {
   if (!f.error && f.data && f.data.refreshed) { const r2 = await sb.from('media_videos').select('video_id,title,published_at,embeddable,is_short,media_sources(title)').order('published_at', { ascending: false }).limit(60); if (!r2.error) { S.yt = (r2.data || []).filter(x => YTID.test(x.video_id)); render(); } }
 }
 function ytCard(v) {
-  const src = oneRow(v.media_sources) || {};
-  return `<button class="vc ytc${v.is_short ? ' sh' : ''}" data-a="ytplay" data-v="${esc(v.video_id)}"><div class="tl">${ico('play')}<b>${esc(v.title)}</b></div><span class="m">${esc(src.title || 'YouTube')} · ${esc(fmtDay(v.published_at))}</span></button>`;
+  const src = oneRow(v.media_sources) || {}, meta = `${esc(src.title || 'YouTube')} · ${esc(fmtDay(v.published_at))}`;
+  if (v.is_short) return `<button class="vc ytc sh" data-a="ytplay" data-v="${esc(v.video_id)}"><div class="tl">${ico('play')}<b>${esc(v.title)}</b></div><span class="m">${meta}</span></button>`;
+  return `<button class="vc ytc wide" data-a="ytplay" data-v="${esc(v.video_id)}"><div class="tl">${ico('play')}</div><b>${esc(v.title)}</b><span class="m">${meta}</span></button>`;
 }
 function mediaTab() {
-  let h = `<div class="row sp mt12"><div class="t">Media</div><button class="b" data-a="tab" data-t="home">← Back</button></div>`;
+  let h = `<div class="row sp mt12"><div class="t">Media</div><button class="b" data-a="tab" data-t="home">← Back</button></div><div class="m mt8">Swipe sideways. Tap a video to play it here. Nothing from YouTube loads until you do.</div>`;
   const list = S.yt, ok = (list || []).filter(v => v.embeddable), off = (list || []).filter(v => !v.embeddable), cur = S.ytCur && ok.find(v => v.video_id === S.ytCur);
   const reels = ok.filter(v => v.is_short), vids = ok.filter(v => !v.is_short), ytUrl = v => (v.is_short ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + encodeURIComponent(v.video_id);
   if (cur) h += `<div class="card mt12"><b>${esc(cur.title)}</b><div class="ytwrap${cur.is_short ? ' sh' : ''} mt8"><iframe src="https://www.youtube-nocookie.com/embed/${esc(cur.video_id)}?rel=0&amp;modestbranding=1&amp;playsinline=1" title="${esc(cur.title)}" allow="fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe></div>
     <div class="m mt8">Playing this video loads content from YouTube.</div><div class="row mt8"><button class="b" data-a="ytclose">Close player</button><a class="b" href="${esc(ytUrl(cur))}" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div></div>`;
   if (!list) h += '<p class="m center pad-s">Loading…</p>';
   else if (!ok.length && !off.length) h += '<div class="card m mt12">No videos yet. They appear here after the first refresh.</div>';
-  if (reels.length) h += `<div class="m mt14">Reels</div><div class="hs">${reels.map(ytCard).join('')}</div>`;
-  if (vids.length) h += `<div class="m mt14">Latest padel videos</div><div class="hs">${vids.map(ytCard).join('')}</div>`;
-  if (ok.length) h += '<div class="m">Tap a video to play it here. Nothing from YouTube loads until you do.</div>';
-  if (off.length) h += `<div class="m mt14">Only on YouTube</div><div class="m">The owners of these videos do not allow playing them in other apps.</div>${off.map(v => `<a class="card ytl" href="${esc(ytUrl(v))}" target="_blank" rel="noopener noreferrer"><b>${esc(v.title)}</b><span class="m block">${esc((oneRow(v.media_sources) || {}).title || 'YouTube')} · ${esc(fmtDay(v.published_at))} · Opens YouTube</span></a>`).join('')}`;
-  h += '<div class="m mt14">My media</div><div class="m">Photos and videos from the games you played.</div>';
+  if (reels.length) h += `<div class="h2">Reels</div><div class="hs">${reels.map(ytCard).join('')}</div>`;
+  if (vids.length) h += `<div class="h2">Match videos</div><div class="hs">${vids.map(ytCard).join('')}</div>`;
+  if (off.length) h += `<div class="h2">Only on YouTube</div><div class="m">The owners of these videos do not allow playing them in other apps.</div>${off.map(v => `<a class="card ytl" href="${esc(ytUrl(v))}" target="_blank" rel="noopener noreferrer"><b>${esc(v.title)}</b><span class="m block">${esc((oneRow(v.media_sources) || {}).title || 'YouTube')} · ${esc(fmtDay(v.published_at))} · Opens YouTube</span></a>`).join('')}`;
+  h += '<div class="h2">My media</div><div class="m">Photos and videos from the games you played.</div>';
   if (!S.mm) return h + '<p class="m center pad-s">Loading…</p>';
   if (!S.mm.length) return h + '<div class="card m mt8">Photos and videos from your games will show up here.</div>';
   return h + `<div class="hs mt8">${S.mm.map(x => { const mt = oneRow(x.matches) || {}; return `<div class="vc">${x.kind === 'video' ? `<video controls preload="metadata" playsinline src="${esc(x.url)}"></video>` : `<img src="${esc(x.url)}" alt="Game photo" loading="lazy">`}<b>${esc(mt.starts_at ? fmtDay(mt.starts_at) : '')}</b><span class="m">${esc(mt.location || '')}</span></div>`; }).join('')}</div>`;
