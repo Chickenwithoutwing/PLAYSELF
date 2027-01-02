@@ -212,3 +212,5 @@ button.pbd[aria-pressed="true"]{border-color:var(--text-accent);border-width:2px
 .hcard{margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);cursor:pointer}
 .hcard .fr.mw{background:color-mix(in srgb,var(--text-success) 22%,transparent);border:1px solid var(--text-success)}.hcard .fr.ml{background:color-mix(in srgb,var(--text-danger) 20%,transparent);border:1px solid var(--text-danger)}
 .hcard .wl{color:var(--text-primary)}
+
+.fr.n0{grid-template-columns:1fr}.cmc .ftbl{margin-top:0}

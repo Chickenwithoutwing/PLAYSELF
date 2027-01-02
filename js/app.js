@@ -976,8 +976,8 @@ function compView() {
       else if (S.cmDel === m.id) ctl = `<div class="m mt8">Remove this match?</div><div class="row mt8"><button class="b" data-a="cmdelyes" data-id="${esc(m.id)}">Yes, remove</button><button class="b" data-a="cmdelno">No</button></div>`;
       else ctl = `<div class="row mt8"><button class="b" data-a="cedit" data-id="${esc(m.id)}">${m.sets ? 'Change result' : 'Add result'}</button><button class="b" data-a="cmdel" data-id="${esc(m.id)}">Remove</button></div>`;
     }
-    return `<div class="cm"><div class="grow"><span class="${wa ? 'win' : ''}">${esc(teamTxt(m.team_a))}</span> <span class="m">vs</span> <span class="${wb ? 'win' : ''}">${esc(teamTxt(m.team_b))}</span></div>
-      ${m.sets ? `<div class="big-score sm mt4">${esc(setsTxt(m.sets))}</div>` : '<div class="m mt4">No result yet.</div>'}${ctl}</div>`;
+    const sets = m.sets || [], row = (t, team, win) => `<div class="fr n${sets.length}${win ? ' win' : ''}"><div class="frp">${(team || []).map(id => `<span class="av" title="${esc(nm(id))}">${esc(ini(id))}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t] > x[1 - t] ? ' fw' : ''}">${esc(x[t])}</div>`).join('')}</div>`;
+    return `<div class="card cmc"><div class="ftbl">${row(0, m.team_a, wa)}${row(1, m.team_b, wb)}</div><div class="m mt8">${esc(teamTxt(m.team_a))} vs ${esc(teamTxt(m.team_b))}${m.sets ? '' : ' · No result yet.'}</div>${ctl}</div>`;
   };
   let h = `<div class="mt12">${back}</div>${errEl()}<div class="card"><div class="row sp"><div class="t">${esc(c.name)}</div><span class="tag">${esc(CK[c.kind] || c.kind)}</span></div>
     <div class="m mt4">${org ? 'You organize this competition.' : 'Organized by ' + esc(nm(c.organizer_id)) + '.'} ${cp.players.length} players.</div><div class="m mt4">${esc(CDESC[c.kind] || '')}</div></div>`;
