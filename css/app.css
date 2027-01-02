@@ -172,3 +172,7 @@ button.pbd[aria-pressed="true"]{border-color:var(--text-accent);border-width:2px
 
 .pbk{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:60}
 .pop{position:fixed;z-index:61;top:64px;left:50%;transform:translateX(-50%);width:min(94vw,520px);max-height:calc(100vh - 100px);overflow:auto;background:var(--surface-1);border:1px solid var(--border-strong);border-radius:16px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+
+.dwarn{border-color:var(--text-danger)}
+.big.dng{background:var(--text-danger);color:#fff;border-color:transparent;margin-top:12px}
+.av.gone,.cell .av.o{opacity:.7}

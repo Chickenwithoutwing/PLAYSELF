@@ -186,13 +186,14 @@ const fmtDay = iso => new Date(iso).toLocaleDateString(undefined, { weekday: 'sh
 const fmtTime = iso => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const nm = id => { const p = S.pf[id]; return p ? `${p.first_name} ${p.last_name}` : 'Player'; };
 const ini = id => S.pf[id] ? initialsOf(S.pf[id]) : '?';
+const gone = id => !!(S.pf[id] && S.pf[id].deleted_at);
 const lv = id => S.pf[id] && S.pf[id].level !== null ? Number(S.pf[id].level).toFixed(2) : '–';
 const members = g => (g.match_players || []).filter(p => p.invite === 'accepted');
 const isMember = g => members(g).some(p => p.user_id === S.uid);
 const future = g => new Date(g.starts_at) > new Date();
 const spots = g => 4 - members(g).length;
 const pending = () => (S.invites || []).find(i => i.user_id === S.uid);
-const avgLv = g => { const a = members(g).map(p => S.pf[p.user_id] && S.pf[p.user_id].level).filter(x => x !== null && x !== undefined).map(Number); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
+const avgLv = g => { const a = members(g).filter(p => !gone(p.user_id)).map(p => S.pf[p.user_id] && S.pf[p.user_id].level).filter(x => x !== null && x !== undefined).map(Number); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
 const TYPE = { friendly: 'Friendly', competitive: 'Competitive' }, EVT = { casual: 'Casual', tournament: 'Tournament', mix: 'Mix', league: 'League' }, GEN = { mixed: 'Mixed', male: 'Men', female: 'Women' };
 const RPC_MSG = {
   'you have another game at that time': 'You already have a game at that time.',
@@ -231,7 +232,7 @@ const GSEL = 'id,created_by,type,starts_at,ends_at,location,is_open,status,event
 async function loadProfiles(rows) {
   const ids = [...new Set(rows.flatMap(g => (g.match_players || []).map(p => p.user_id)).concat(rows.map(g => g.created_by)))].filter(id => !S.pf[id]);
   if (!ids.length) return;
-  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at').in('id', ids);
+  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at,deleted_at').in('id', ids);
   (data || []).forEach(p => { S.pf[p.id] = p; });
 }
 async function loadGames(kind) {
@@ -263,7 +264,7 @@ async function loadGames(kind) {
 async function loadIds(ids) {
   ids = [...new Set(ids)].filter(id => id && !S.pf[id]);
   if (!ids.length) return;
-  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at').in('id', ids);
+  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at,deleted_at').in('id', ids);
   (data || []).forEach(p => { S.pf[p.id] = p; });
 }
 async function loadOne(id, quiet) {
@@ -421,6 +422,7 @@ function gameTab() {
   const cell = (t, s) => {
     const all = members(g).find(x => x.team === t && x.side === s);
     if (!all) return '<div class="cell"><span class="av o">+</span><span class="m">Open spot</span></div>';
+    if (gone(all.user_id)) return `<div class="cell pcell"><span class="av o">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b></div>`;
     if (S.mode && mem && fut && g.status === 'scheduled' && !(S.mode === 'remove' && all.user_id === S.uid)) return `<button class="cell pcell pick${S.sel === all.user_id ? ' on' : ''}" data-a="pick" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="m">Level ${esc(lv(all.user_id))}</span></button>`;
     return `<button class="cell pcell" data-a="player" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="m">Level ${esc(lv(all.user_id))}</span></button>`;
   };
@@ -914,10 +916,18 @@ async function loadHelp() {
   ]);
   S.fb = f.data || []; S.myreq = cr.data || []; S.coach = cp.data || null; render();
 }
-const COACHT = 'Request coach access', FBF_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+const DELT = 'Delete my account', COACHT = 'Request coach access', FBF_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+function delForm() {
+  return `<div class="card dwarn mt8"><b>This cannot be undone</b>
+      <div class="m mt4">Your login and your personal data are erased: profile details, level history, friends, blacklist, alerts, chat messages, trophies and messages to the team.</div>
+      <div class="m mt4">Games that were already played stay, so other players keep their history. You will appear in them as a name only, with no picture, level or profile link.</div>
+      <div class="m mt4">Games coming up that you created are cancelled, and you leave the ones you joined.</div></div>
+    <label class="l" for="dconf">Type DELETE to confirm</label><input id="dconf" maxlength="10" autocomplete="off" autocapitalize="characters">
+    <div id="fbmsg" class="msg" role="alert"></div><button type="submit" class="big dng">Delete my account</button></form>` + (S.isAdmin ? `<button class="big mt12" data-a="tab" data-t="admin">Open the admin console</button>` : '');
+}
 function helpHtml() {
   const c = S.coach, rq = S.myreq || [], pend = rq.find(r => r.status === 'pending'), rej = rq[0] && rq[0].status === 'rejected', verified = !!(c && c.verified);
-  const types = verified || pend ? FBT : FBT.concat([COACHT]), ty = types.includes(S.fbt) ? S.fbt : FBT[0], isC = ty === COACHT, files = S.fbfiles || [];
+  const types = (verified || pend ? FBT : FBT.concat([COACHT])).concat([DELT]), ty = types.includes(S.fbt) ? S.fbt : FBT[0], isC = ty === COACHT, isD = ty === DELT, files = S.fbfiles || [];
   let h = '';
   if (verified) h += `<div class="card"><div class="row sp"><b>Coach</b><span class="tag">Verified</span></div><div class="mt8">${esc(c.specialties)}</div><div class="m">${c.languages ? esc(c.languages) + ' · ' : ''}${esc(Number(c.price_per_hour).toFixed(0))} € per hour</div></div>`;
   else if (pend) h += `<div class="card"><b>Coach request</b><div class="m mt4">Sent to the PLAYSELF team. You will get an alert with the answer.</div></div>`;
@@ -925,6 +935,7 @@ function helpHtml() {
     <label class="l" for="fbt">Type</label><select id="fbt">${types.map(x => `<option${x === ty ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
   if (isC) h += `<div class="m mt8">Other players will see you as a coach on your profile once the team approves.${rej ? ' Your last request was not approved. You can send a new one.' : ''}</div>
     ${inp('csp', 'Specialties', 'text', 'maxlength="80" placeholder="For example: beginners, smash, juniors"')}${inp('clg', 'Languages (optional)', 'text', 'maxlength="60"')}${inp('cpr', 'Price per hour (€)', 'number', 'min="0" max="500" inputmode="decimal"')}`;
+  if (isD) return h + delForm();
   h += `<label class="l" for="fbb">${isC ? 'Message (optional)' : 'Message'}</label><textarea id="fbb" rows="3" maxlength="500"></textarea>
     <div class="m mt8">Attachments (optional, up to 3): ${isC ? 'a coaching certificate or licence helps the team verify you. ' : 'a screenshot or document helps the team. '}JPG, PNG, WebP or PDF, 10 MB each. Only you and the PLAYSELF team can open them.</div>
     ${files.map((f, k) => `<div class="row sp prow"><span class="grow">📎 ${esc(f.name)}</span><button type="button" class="b" data-a="fbfrm" data-k="${k}">Remove</button></div>`).join('')}
@@ -1248,7 +1259,7 @@ const forms = {
     if (S.prole === 'coach') { const c = await sb.from('coach_profiles').select('user_id').eq('verified', true).limit(200); if (c.error) { e.textContent = 'Search failed. Please try again.'; return; } ids = (c.data || []).map(x => x.user_id).filter(isUuid); }
     if (S.prole === 'org') { const o = await sb.from('organizer_stats').select('user_id').gt('events_count', 0).limit(200); if (o.error) { e.textContent = 'Search failed. Please try again.'; return; } ids = (o.data || []).map(x => x.user_id).filter(isUuid); }
     if (ids && !ids.length) { S.sr = []; return render(); }
-    let qb = sb.from('profiles').select('id,first_name,last_name,level,city,plays_at').neq('id', S.uid).limit(20);
+    let qb = sb.from('profiles').select('id,first_name,last_name,level,city,plays_at').neq('id', S.uid).is('deleted_at', null).limit(20);
     if (ids) qb = qb.in('id', ids);
     if (q.length >= 2) qb = qb.or(`first_name.ilike.*${q}*,last_name.ilike.*${q}*,city.ilike.*${q}*,plays_at.ilike.*${q}*,club.ilike.*${q}*`);
     const r = await qb;
@@ -1315,6 +1326,15 @@ const forms = {
     S.compEdit = null; S.flash = 'Result saved.'; await loadComp(S.comp.c.id);
   },
   fb: async () => {
+    if (val('fbt') === DELT) {
+      const e2 = document.getElementById('fbmsg'); if (val('dconf') !== 'DELETE') { e2.textContent = 'Type DELETE in capital letters to confirm.'; return; }
+      busy(true); const r = await sb.functions.invoke('delete-account', { body: { confirm: 'DELETE' } }); busy(false);
+      if (r.error || !r.data || !r.data.ok) {
+        let code = ''; try { const j = r.error && r.error.context && await r.error.context.json(); code = j && j.error || ''; } catch (x) { /* ignore */ }
+        e2.textContent = code === 'admin' ? 'Admin accounts cannot be deleted here.' : 'We could not delete your account. Please try again.'; return;
+      }
+      await actions.logout(); go('entry', { t: 'Your account was deleted. Thank you for playing.', ok: true }); return;
+    }
     const e = document.getElementById('fbmsg'), ty = val('fbt'), body = val('fbb'), files = (S.fbfiles || []).map(f => ({ path: f.path, name: f.name }));
     if (S.fbup) { e.textContent = 'Wait for the file to finish uploading.'; return; }
     if (body.length > 500) { e.textContent = 'Messages can have up to 500 characters.'; return; }
@@ -1456,7 +1476,7 @@ document.addEventListener('change', e => {
   const t = e.target; if (!t.matches) return;
   if (t.matches('input[type=file][data-up]')) uploadMedia(t);
   else if (t.matches('input[type=file][data-fbup]')) uploadFb(t);
-  else if (t.id === 'fbt' && (FBT.includes(t.value) || t.value === COACHT)) { S.fbt = t.value; render(); }
+  else if (t.id === 'fbt' && (FBT.includes(t.value) || t.value === COACHT || t.value === DELT)) { S.fbt = t.value; render(); }
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && S.alOpen) { S.alOpen = false; render(); return; }
