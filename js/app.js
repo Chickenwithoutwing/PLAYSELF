@@ -28,6 +28,7 @@ const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note:
 
 const ICONS = {
   play: 'M8 5v14l11-7z',
+  help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.2 9a3 3 0 1 1 4.6 2.5c-.9.6-1.8 1.2-1.8 2.5M12 17.2a.3.3 0 1 0 0 .01',
   share: 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
   pencil: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
   userplus: 'M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 8v6M16 11h6',
@@ -155,7 +156,7 @@ const views = {
   home: () => {
     const p = S.profile, t = S.tab;
     const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'alerts' ? alertsTab() : t === 'chats' ? chatsTab() : t === 'profile' ? profileTab() : t === 'player' ? playerTab() : t === 'new' ? newTab() : t === 'game' ? gameTab()
-      : t === 'compete' ? compListTab() : t === 'compnew' ? compNewTab() : t === 'comp' ? compView() : t === 'admin' ? adminTab() : t === 'media' ? mediaTab() : homeTab();
+      : t === 'compete' ? compListTab() : t === 'compnew' ? compNewTab() : t === 'comp' ? compView() : t === 'admin' ? adminTab() : t === 'media' ? mediaTab() : t === 'faq' ? faqTab() : homeTab();
     const tabs = [['media', 'Media', 'play'], ['home', 'Home', 'home'], ['games', 'Calendar', 'cal']];
     const fromHome = S.from === 'home';
     const active = t === 'media' ? 'media' : t === 'game' ? (fromHome ? 'home' : 'games') : t === 'new' ? 'games' : t === 'player' ? (S.prevTab === 'profile' || S.prevTab === 'home' ? 'home' : 'games') : ['games', 'open', 'compete', 'compnew', 'comp'].includes(t) ? 'games' : 'home';
@@ -412,7 +413,7 @@ const avRow = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].m
 const homeTab = () => {
   const now = new Date(), ni = (S.invs || []).length, need = (S.mine || []).filter(g => new Date(g.ends_at) < now && g.status === 'scheduled' && members(g).length >= 2).slice(-3).reverse();
   const unreadChats = (S.chats || []).reduce((a, c) => a + Number(c.unread || 0), 0);
-  return hdr(`<button class="ib" data-a="tab" data-t="profile" aria-label="My profile" title="My profile">${ico('user')}</button><span class="brandt">PLAYSELF</span>`, ib('chats', 'chat', 'All my chats', unreadChats) + `<button class="ib" data-a="alopen" aria-label="Notifications" title="Notifications">${ico('bell')}${S.unread > 0 ? `<span class="ibb">${S.unread > 9 ? '9+' : S.unread}</span>` : ''}</button>`)
+  return hdr(`<button class="ib" data-a="tab" data-t="profile" aria-label="My profile" title="My profile">${ico('user')}</button><span class="brandt">PLAYSELF</span>`, ib('chats', 'chat', 'All my chats', unreadChats) + `<button class="ib" data-a="alopen" aria-label="Notifications" title="Notifications">${ico('bell')}${S.unread > 0 ? `<span class="ibb">${S.unread > 9 ? '9+' : S.unread}</span>` : ''}</button>` + ib('faq', 'help', 'Help and FAQ'))
     + errEl() + BANNER
     + (ni ? `<div class="card ok-card"><b>You have ${ni} game invitation${ni > 1 ? 's' : ''}.</b><div class="mt8"><button class="b" data-a="tab" data-t="games">See invitations</button></div></div>` : '')
     + need.map(g => `<article class="card click need" data-a="game" data-id="${esc(g.id)}" data-from="home" role="button" tabindex="0"><span class="m warn">Score needed</span><div class="mt8">${avRow(g)}</div><div class="m mt8">${esc(fmtDay(g.starts_at))} · ${esc(g.location)} · open the game to add the score</div></article>`).join('')
@@ -757,6 +758,47 @@ async function loadChats() {
   const r = await sb.rpc('my_chats');
   if (r.error) { S.chats = []; return render(); }
   S.chats = r.data || []; await loadIds(S.chats.map(c => c.last_user)); render();
+}
+
+const FAQ = [
+  ['Getting started', [
+    ['What is PLAYSELF?', '<p>PLAYSELF helps you <b>find, organise and play padel games</b> with people of your own level. You can also see how you are improving, chat with the players of a game, share photos and follow leagues and tournaments.</p>'],
+    ['How do I start?', '<ol><li><b>Create your account</b> with your email and a password.</li><li><b>Answer a few questions</b> about how you play. They give you a starting level.</li><li><b>Look around.</b> The three buttons at the bottom are your main places (see below).</li><li><b>Join a game</b> or <b>create your own</b>. That is all you need.</li></ol>'],
+    ['What are the buttons on the screen?', '<p><b>At the bottom:</b></p><ul><li><b>Media</b> – videos and your game photos.</li><li><b>Home</b> – your news: games that need a score, invitations and what your community played.</li><li><b>Calendar</b> – all your games, finding new games and creating one.</li></ul><p><b>At the top of Home:</b></p><ul><li>The <b>person</b> icon opens your profile.</li><li>The <b>speech bubble</b> opens all your chats.</li><li>The <b>bell</b> shows your alerts. A small number means something new.</li><li>The <b>question mark</b> is this help page.</li></ul>']
+  ]],
+  ['Playing games', [
+    ['How do I create a game?', '<p>Go to <b>Calendar</b> and tap the <b>+</b> button. Choose the day, the time, the club, and whether it is a friendly or competitive game. Then save. You are added to the game, and you can invite friends or leave spots open for other players.</p>'],
+    ['How do I find and join a game?', '<p>Go to <b>Calendar</b> and tap the <b>magnifying glass</b>. You will see games that are open to everyone. Tap <b>Near my level</b> to see only games close to yours. Open a game and tap <b>Join game</b>. If the game is full or closed, the button does not appear.</p>'],
+    ['What is the difference between friendly and competitive?', '<p><b>Friendly</b> games are just for fun. Your level does not change.</p><p><b>Competitive</b> games change your level after the result is approved. They need four PLAYSELF players.</p>'],
+    ['Can I invite a friend or someone who does not have the app?', '<p>Yes. In a game, tap <b>Invite a friend</b> to send an invitation to a friend. They get an alert and can accept or decline. If the person does not use the app, tap <b>Add a guest</b> and type their name. A guest takes a spot but has no level, so it is best for friendly games.</p>'],
+    ['How do I leave a game or change it?', '<p>Open the game and tap <b>Leave game</b> at the bottom. The person who created the game can also <b>Edit game</b> or <b>Cancel game</b> in the <b>Manage game</b> card. Everybody gets an alert when a game is cancelled.</p>'],
+    ['What are the players’ levels?', '<p>The level is a number from <b>0 to 7</b>. Higher means stronger. You start with the level from your questions, and the app adjusts it as you play competitive games. Next to each player you see their level when the game started, and at the top of the game you see the average of all the players.</p>']
+  ]],
+  ['After the game', [
+    ['How do I add the result?', '<p>When the game has ended, open it and write the games won by each team in each set (the third set is optional). Tap <b>Send for approval</b>. The <b>other team</b> then opens the game and taps <b>Approve</b> (or <b>Reject</b> if it is wrong). Home shows a “Score needed” card until the result is in.</p>'],
+    ['When does my level change?', '<p>Only in <b>competitive</b> games, right after the other team approves the result. The game page shows your old and new level.</p>'],
+    ['How do I share photos and videos?', '<p>Once the game has started, open it and use the <b>Media</b> card to add photos or a video. A player of the other team needs to approve each new photo or video. Everything you add also appears in the <b>Media</b> tab.</p>'],
+    ['How does the chat work?', '<p>Every game has its own chat for the players. You can find all your chats with the <b>speech bubble</b> at the top of Home. If someone writes something that is not OK, tap <b>Report</b> under the message.</p>']
+  ]],
+  ['Friends and community', [
+    ['How do I add friends?', '<p>Open a player’s profile (tap their picture) and tap <b>Add friend</b>. When they accept, you are friends. Your requests and friends are in your <b>Profile</b>, under the friends icon.</p>'],
+    ['What are leagues and tournaments?', '<p>In <b>Calendar</b>, tap the <b>trophy</b>. There you can follow a league or tournament or create your own. The person who organises it enters the results. Winners get a trophy in their profile.</p>'],
+    ['What can I see in my profile?', '<p>Your level, games played, trophies, friends, your progress chart and how reliable you are. Tap the <b>pencil</b> to change your details.</p>']
+  ]],
+  ['Reminders and safety', [
+    ['How do I get a reminder for a game?', '<p>Open the game. In the <b>Notifications</b> card choose when you want the alarm (for example 1 hour before) and tap <b>Add to calendar</b>. The game goes into your phone’s calendar with that alarm.</p>'],
+    ['How do I share a game with someone?', '<p>Open the game and tap the <b>share</b> icon at the top right. Choose how to send it (WhatsApp, message, email). The person taps the link and lands on the game.</p>'],
+    ['Someone is bothering me. What can I do?', '<p>Go to <b>Profile</b>, then the <b>pencil</b>, and add the person to your <b>blacklist</b>. You can also report chat messages, or tell us through the feedback button.</p>'],
+    ['How do I get help, give feedback or delete my account?', '<p>In your <b>Profile</b>, tap the <b>thought cloud</b>. Choose what you need: <b>Feedback</b>, <b>Report a problem</b>, <b>Ask a question</b>, <b>Request coach access</b> or <b>Delete my account</b>. You can attach photos or a PDF to help us understand. If you delete your account, your personal details are removed, but the games you played stay with just your name.</p>']
+  ]]
+];
+function faqTab() {
+  let h = hdr('<button class="b" data-a="tab" data-t="home">← Back</button>', '') + '<div class="t mt8">How PLAYSELF works</div>'
+    + '<div class="card mt8"><b>Welcome!</b><p class="mt8">PLAYSELF is made for padel players of every age. You do not need to know apps like this. Read the short answers below, one at a time. Tap a question to open it.</p><p class="m mt8">Tip: if you are stuck, tap the <b>Home</b> button at the bottom. It always brings you back to the start.</p></div>';
+  FAQ.forEach((sec, si) => {
+    h += `<div class="t2 mt12">${esc(sec[0])}</div>` + sec[1].map((q, qi) => `<details class="card faq"${si === 0 && qi === 0 ? ' open' : ''}><summary>${esc(q[0])}</summary><div class="fa">${q[1]}</div></details>`).join('');
+  });
+  return h + '<div class="card m mt12">Did not find your answer? Open your <b>Profile</b>, tap the thought cloud and choose <b>Ask a question</b>.</div>';
 }
 function chatsTab() {
   let h = hdr(`<button class="b" data-a="tab" data-t="home">← Back</button>`, '') + '<div class="t mt8">All my chats</div>' + errEl();

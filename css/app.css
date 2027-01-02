@@ -193,3 +193,8 @@ button.pbd[aria-pressed="true"]{border-color:var(--text-accent);border-width:2px
 .srow.win .av,.team.win .av{background:#fff;color:#1e3a8a}.srow.win .wl{color:var(--text-primary)}
 .alrow{flex-wrap:nowrap;align-items:center}.alrow select{flex:1;min-width:0;margin-top:0}.alrow .b{flex:none;white-space:nowrap}
 .court .tl{color:var(--text-primary)}
+
+.t2{font-weight:700;font-size:15px;color:var(--text-secondary)}
+.faq{padding:0;overflow:hidden}.faq summary{list-style:none;cursor:pointer;padding:14px 40px 14px 16px;font-weight:600;position:relative;min-height:44px;display:flex;align-items:center}.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";position:absolute;right:16px;font-size:22px;color:var(--text-accent)}.faq[open] summary::after{content:"–"}
+.fa{padding:0 16px 14px;font-size:15px;line-height:1.5}.fa p{margin:8px 0}.fa ul,.fa ol{margin:8px 0;padding-left:22px}.fa li{margin:4px 0}
