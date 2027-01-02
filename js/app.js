@@ -28,6 +28,9 @@ const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note:
 
 const ICONS = {
   play: 'M8 5v14l11-7z',
+  chat: 'M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z',
+  plus: 'M12 5v14M5 12h14',
+  search: 'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3',
   home: 'M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
   cal: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18',
   globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20',
@@ -49,6 +52,10 @@ const msgEl = () => `<div id="msg" class="msg${S.note && S.note.ok ? ' ok' : ''}
 const inp = (id, label, type, attrs = '') => `<div><label class="l" for="${id}">${label}</label><input id="${id}" type="${type}" ${attrs}></div>`;
 const logo = sub => `<div class="mb20 center lgo"><div class="brand"><span class="dot"></span><b>PLAYSELF</b></div>${sub ? `<div class="mt4 m">${sub}</div>` : ''}</div>`;
 
+const hdr = (l, r) => `<div class="hrow"><div class="row">${l}</div><div class="row">${r}</div></div>`;
+const ib = (t, icon, label, n, cls) => `<button class="ib${cls ? ' ' + cls : ''}" data-a="tab" data-t="${t}" aria-label="${label}" title="${label}">${ico(icon)}${n > 0 ? `<span class="ibb">${n > 9 ? '9+' : n}</span>` : ''}</button>`;
+const bk = t => `<div class="mt12"><button class="b" data-a="tab" data-t="${t}">← Back</button></div>`;
+const BANNER = '<svg class="banner" viewBox="0 0 420 130" role="img" aria-label="Padel court at dusk"><rect class="bn-bg" width="420" height="130"/><rect class="bn-floor" x="14" y="76" width="392" height="46" rx="4"/><path class="bn-l2" d="M30 122 L70 76 M390 122 L350 76 M210 122 L210 76"/><path class="bn-l" d="M14 122 H406 M14 76 H406"/><rect class="bn-net" x="204" y="70" width="12" height="8"/><circle class="bn-ball" cx="318" cy="30" r="9"/><path class="bn-seam" d="M311 30 q7 -6 14 0"/><ellipse class="bn-sh" cx="318" cy="60" rx="14" ry="3"/><text class="bn-t" x="22" y="40">PLAYSELF</text><text class="bn-s" x="22" y="60">Play more. Play with your level.</text></svg>';
 const BRAND = {
   google: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-4.9 3.4-8.4z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4l3.8-3z"/><path fill="#EA4335" d="M12 5.4c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 7.4 9 5.4 12 5.4z"/></svg>',
   microsoft: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F25022" d="M2 2h9.5v9.5H2z"/><path fill="#7FBA00" d="M12.5 2H22v9.5h-9.5z"/><path fill="#00A4EF" d="M2 12.5h9.5V22H2z"/><path fill="#FFB900" d="M12.5 12.5H22V22h-9.5z"/></svg>',
@@ -135,14 +142,15 @@ const views = {
 
   home: () => {
     const p = S.profile, t = S.tab;
-    const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'alerts' ? alertsTab() : t === 'profile' ? profileTab() : t === 'player' ? playerTab() : t === 'new' ? newTab() : t === 'game' ? gameTab()
+    const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'alerts' ? alertsTab() : t === 'chats' ? chatsTab() : t === 'profile' ? profileTab() : t === 'player' ? playerTab() : t === 'new' ? newTab() : t === 'game' ? gameTab()
       : t === 'compete' ? compListTab() : t === 'compnew' ? compNewTab() : t === 'comp' ? compView() : t === 'admin' ? adminTab() : t === 'media' ? mediaTab() : homeTab();
-    const tabs = [['home', 'Home', 'home'], ['games', 'My games', 'cal'], ['open', 'Open', 'globe'], ['compete', 'Compete', 'cup'], ['alerts', 'Alerts', 'bell'], ['profile', 'Profile', 'user']];
-    const active = t === 'new' || t === 'game' ? (S.from || 'games') : t === 'player' ? (S.prevTab === 'games' || S.prevTab === 'open' ? S.prevTab : 'profile') : t === 'comp' || t === 'compnew' ? 'compete' : t === 'admin' ? 'profile' : t === 'media' ? 'home' : t;
-    return `<div class="shell"><header class="top"><div class="row sp"><div class="row"><span class="av">${esc(initialsOf(p))}</span><div><b>${esc(p.first_name)} ${esc(p.last_name)}</b><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div></div></div><span class="brandmini"><span class="dot"></span></span></div></header><div class="pad-s">
+    const tabs = [['media', 'Media', 'play'], ['home', 'Home', 'home'], ['games', 'Calendar', 'cal']];
+    const fromHome = S.from === 'home';
+    const active = t === 'media' ? 'media' : t === 'game' ? (fromHome ? 'home' : 'games') : t === 'new' ? 'games' : t === 'player' ? (S.prevTab === 'profile' || S.prevTab === 'home' ? 'home' : 'games') : ['games', 'open', 'compete', 'compnew', 'comp'].includes(t) ? 'games' : 'home';
+    return `<div class="shell"><div class="pad-s">
       ${S.flash ? `<div class="card ok-card" role="status">${esc(S.flash)}</div>` : ''}
       ${body}</div>
-      <nav class="tabs" aria-label="Main">${tabs.map(x => `<button data-a="tab" data-t="${x[0]}" aria-current="${active === x[0]}">${ico(x[2])}<span>${x[1]}</span>${x[0] === 'alerts' && S.unread > 0 ? `<span class="badge">${S.unread > 9 ? '9+' : S.unread}</span>` : ''}</button>`).join('')}</nav></div>`;
+      <nav class="tabs" aria-label="Main">${tabs.map(x => `<button data-a="tab" data-t="${x[0]}" aria-current="${active === x[0]}">${ico(x[2])}<span>${x[1]}</span></button>`).join('')}</nav></div>`;
   },
 
   error: () => `<div class="pad center"><div class="t">Something went wrong</div><div class="my8-14 m">${esc(S.note ? S.note.t : 'Please try again.')}</div><button class="b" data-a="logout">Log out</button></div>`
@@ -318,9 +326,9 @@ async function loadNotes() {
 function startPoll() { if (!S.pollTimer) S.pollTimer = setInterval(() => { if (!document.hidden) loadUnread(); }, 60000); loadUnread(); }
 function alertsTab() {
   const l = S.notes;
-  let h = `<div class="row sp mt12"><div class="t">Alerts</div><button class="b" data-a="readall">Mark all as read</button></div>${errEl()}`;
+  let h = bk('home') + `<div class="row sp mt8"><div class="t">Alerts</div><button class="b" data-a="readall">Mark all as read</button></div>${errEl()}`;
   if (!l) return h + '<p class="m center pad-s">Loading…</p>';
-  return h + chatsHtml() + (l.map(n => `<div class="card${n.read ? '' : ' unread'}"><div class="row sp"><div class="grow">${n.kind === 'action' && !n.read ? '<span class="tag">Action needed</span> ' : ''}${esc(n.body)}<div class="m mt4">${esc(new Date(n.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div></div>
+  return h + (l.map(n => `<div class="card${n.read ? '' : ' unread'}"><div class="row sp"><div class="grow">${n.kind === 'action' && !n.read ? '<span class="tag">Action needed</span> ' : ''}${esc(n.body)}<div class="m mt4">${esc(new Date(n.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div></div>
     <div class="col">${n.match_id ? `<button class="b" data-a="notegame" data-id="${esc(n.match_id)}" data-n="${n.id}">Open</button>` : n.kind === 'action' ? `<button class="b" data-a="notefriend" data-n="${n.id}">Open</button>` : ''}<button class="b" data-a="notedel" data-n="${n.id}" aria-label="Dismiss">✕</button></div></div></div>`).join('') || '<div class="card m">No alerts.</div>');
 }
 /* result section */
@@ -354,9 +362,9 @@ function chatCard(g) {
 function tab(t) {
   stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.compEdit = null; S.cmDel = null; S.cdel = false; S.replyId = null;
   render();
-  if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') { loadNotes(); loadChats(); } else if (t === 'profile') { loadSocial(); loadPriv(); loadHelp(); loadStats(); }
+  if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') loadNotes(); else if (t === 'chats') loadChats(); else if (t === 'profile') { loadSocial(); loadPriv(); loadHelp(); loadStats(); }
   else if (t === 'media') { S.ytCur = null; loadMyMedia(); loadYt(); } else if (t === 'compete') loadComps(); else if (t === 'compnew') { if (!S.soc) loadSocial(); } else if (t === 'admin') loadAdmin();
-  else if (t === 'home') { loadGames('mine'); loadGames('open'); loadFeed(); loadUnread(); } else loadUnread();
+  else if (t === 'home') { loadGames('mine'); loadFeed(); loadChats(); loadUnread(); } else loadUnread();
 }
 
 const avatars = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].map(s => { const p = members(g).find(x => x.team === t && x.side === s); return p ? `<span class="av" title="${esc(nm(p.user_id))}">${esc(ini(p.user_id))}</span>` : '<span class="av o">+</span>'; })).join('')}</div>`;
@@ -372,36 +380,23 @@ function card(g, from) {
 }
 const errEl = () => S.err ? `<div class="card m" role="alert">${esc(S.err)}</div>` : '';
 
+const avRow = g => `<div class="row w">${[1, 2].flatMap(t => ['left', 'right'].map(sd => { const p = members(g).find(x => x.team === t && x.side === sd); return p ? `<span class="av" title="${esc(nm(p.user_id))}">${esc(ini(p.user_id))}</span>` : '<span class="av o">+</span>'; })).join('')}</div>`;
 const homeTab = () => {
-  const p = S.profile, now = new Date(), nx = (S.mine || []).filter(g => new Date(g.ends_at) >= now && g.status === 'scheduled')[0], ni = (S.invs || []).length;
-  const need = (S.mine || []).filter(g => new Date(g.ends_at) < now && g.status === 'scheduled' && members(g).length >= 2).slice(-3);
-  const near = (S.open || []).filter(g => !isMember(g) && spots(g) > 0 && g.created_by !== S.uid && String(g.city || '').toLowerCase() === String(p.city || '').toLowerCase()).slice(0, 3);
-  return `<div class="card center hero"><div class="m">Your level</div><div class="level">${Number(p.level).toFixed(2)}</div><div class="m">${lbl(Number(p.level))}</div></div>
-  <div class="row mt12"><button class="big p" data-a="tab" data-t="new">Create a game</button></div>
-  <div class="row mt8"><button class="big" data-a="tab" data-t="open">Find an open game</button><button class="big" data-a="tab" data-t="compete">Competitions</button></div>
-  <div class="row mt8"><button class="big" data-a="tab" data-t="media">${ico('play')}Media</button></div>
-  ${ni ? `<div class="card ok-card mt12"><b>You have ${ni} game invitation${ni > 1 ? 's' : ''}.</b><div class="mt8"><button class="b" data-a="tab" data-t="games">See invitations</button></div></div>` : ''}
-  ${need.length ? `<div class="m mt14">Score needed</div>${need.map(g => card(g, 'games')).join('')}` : ''}
-  ${nx ? `<div class="m mt14">Your next game</div>${card(nx, 'games')}` : '<div class="card m mt12">You have no upcoming games. Create one or join an open game.</div>'}
-  ${near.length ? `<div class="m mt14">Open games near you</div>${near.map(g => card(g, 'open')).join('')}` : ''}${feedHtml()}`;
+  const now = new Date(), ni = (S.invs || []).length, need = (S.mine || []).filter(g => new Date(g.ends_at) < now && g.status === 'scheduled' && members(g).length >= 2).slice(-3).reverse();
+  const unreadChats = (S.chats || []).reduce((a, c) => a + Number(c.unread || 0), 0);
+  return hdr(`<button class="ib" data-a="tab" data-t="profile" aria-label="My profile" title="My profile">${ico('user')}</button><span class="brandt">PLAYSELF</span>`, ib('chats', 'chat', 'All my chats', unreadChats) + ib('alerts', 'bell', 'Notifications', S.unread))
+    + errEl() + BANNER
+    + (ni ? `<div class="card ok-card"><b>You have ${ni} game invitation${ni > 1 ? 's' : ''}.</b><div class="mt8"><button class="b" data-a="tab" data-t="games">See invitations</button></div></div>` : '')
+    + need.map(g => `<article class="card click need" data-a="game" data-id="${esc(g.id)}" data-from="home" role="button" tabindex="0"><span class="m warn">Score needed</span><div class="mt8">${avRow(g)}</div><div class="m mt8">${esc(fmtDay(g.starts_at))} · ${esc(g.location)} · open the game to add the score</div></article>`).join('')
+    + feedHtml();
 };
 
 function gamesTab() {
-  const now = new Date(), l = S.mine;
-  let h = `<div class="row sp mt12"><div class="t">My games</div><button class="b" data-a="tab" data-t="new">New game</button></div>${errEl()}`;
-  if (S.ld.mine && !l) return h + '<p class="m center pad-s">Loading…</p>';
-  if (!l) return h;
-  h += `<div class="row w mt8"><button class="b chip" data-a="gview" data-v="list" aria-pressed="${S.gview === 'list'}">List</button><button class="b chip" data-a="gview" data-v="cal" aria-pressed="${S.gview === 'cal'}">Calendar</button></div>`;
-  if (S.gview === 'cal') return h + calHtml();
-  const up = l.filter(g => new Date(g.ends_at) >= now), past = l.filter(g => new Date(g.ends_at) < now).reverse();
-  if ((S.invs || []).length) h += `<div class="m mt14">Invitations</div>` + S.invs.map(g => card(g, 'games')).join('');
-  h += up.length ? up.map(g => card(g, 'games')).join('') : '<div class="card m">No upcoming games. Create one or join an open game.</div>';
-  if (past.length) h += `<div class="m mt14">Past games</div>` + past.map(g => card(g, 'games')).join('');
-  return h;
+  return calHtml();
 }
 function openTab() {
   const l = S.open, me = Number(S.profile.level);
-  let h = `<div class="row sp mt12"><div class="t">Open games</div><button class="b" data-a="tab" data-t="open">Refresh</button></div>
+  let h = bk('games') + `<div class="row sp mt8"><div class="t">Open games</div><button class="b" data-a="tab" data-t="open">Refresh</button></div>
     <div class="row w mt8"><button class="b chip" data-a="flt" data-v="all" aria-pressed="${S.flt === 'all'}">All games</button><button class="b chip" data-a="flt" data-v="near" aria-pressed="${S.flt === 'near'}">Near my level (±0.5)</button></div>${errEl()}`;
   if (S.ld.open && !l) return h + '<p class="m center pad-s">Loading…</p>';
   if (!l) return h;
@@ -496,7 +491,7 @@ function profileTab() {
   const p = S.profile, so = S.soc, pr = S.priv;
   const names = { female: 'Female', male: 'Male', non_binary: 'Non-binary', prefer_not_to_say: 'Prefer not to say' };
   const sel = (id, label, opts, v) => `<div><label class="l" for="${id}">${label}</label><select id="${id}">${opts.map(o => `<option value="${o[0]}"${o[0] === (v || '') ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div>`;
-  let h = `<div class="card center mt12"><span class="av big-av">${esc(initialsOf(p))}</span><div class="t mt8">${esc(p.first_name)} ${esc(p.last_name)}</div><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div>
+  let h = bk('home') + `<div class="card center mt12"><span class="av big-av">${esc(initialsOf(p))}</span><div class="t mt8">${esc(p.first_name)} ${esc(p.last_name)}</div><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)}</div>
     <div class="level sm">${Number(p.level).toFixed(2)}</div><div class="m">${lbl(Number(p.level))}</div>${p.bio ? `<div class="mt8">${esc(p.bio)}</div>` : ''}
     <div class="row c w mt8">${p.hand ? `<span class="tag">${p.hand === 'left' ? 'Left-handed' : 'Right-handed'}</span>` : ''}${p.side ? `<span class="tag">${{ left: 'Plays left side', right: 'Plays right side', no_preference: 'Either side' }[p.side]}</span>` : ''}${p.nationality ? `<span class="tag">${esc(p.nationality)}</span>` : ''}</div></div>${errEl()}${chartHtml()}${trophyHtml(S.troph)}`;
   h += `<div class="card"><b>Friends</b>`;
@@ -528,7 +523,7 @@ function profileTab() {
   return h;
 }
 function playerTab() {
-  const id = S.pv, d = S.pvd, back = `<button class="b" data-a="tab" data-t="${['games', 'open', 'profile'].includes(S.prevTab) ? S.prevTab : 'games'}">← Back</button>`;
+  const id = S.pv, d = S.pvd, back = `<button class="b" data-a="tab" data-t="${['games', 'open', 'profile', 'home'].includes(S.prevTab) ? S.prevTab : 'games'}">← Back</button>`;
   if (!d) return `<div class="mt12">${back}</div>${errEl() || '<p class="m center pad-s">Loading…</p>'}`;
   const r = rel(id);
   const btn = r === 'none' ? `<button class="big p" data-a="addf" data-id="${esc(id)}">Add friend</button>` : r === 'friend' ? `<button class="big" data-a="unf" data-id="${esc(id)}">Remove friend</button>` : r === 'out' ? `<div class="m">Friend request sent.</div>` : r === 'inc' ? `<button class="big p" data-a="acceptf" data-id="${esc(id)}">Accept friend request</button>` : '';
@@ -680,17 +675,19 @@ async function loadFeed() {
   if (r.error) { S.feed = []; return render(); }
   const fr = (S.soc && S.soc.friends) || [];
   const rows = (r.data || []).filter(g => members(g).some(p => p.user_id === S.uid || fr.includes(p.user_id))).slice(0, 6);
-  await loadProfiles(rows); S.feed = rows; render();
+  await loadProfiles(rows);
+  const dl = rows.length ? await sb.from('rating_events').select('match_id,delta').in('match_id', rows.map(g => g.id)) : { data: [] }; S.fdelta = {}; (dl.data || []).forEach(x => { S.fdelta[x.match_id] = x.delta; });
+  S.feed = rows; render();
 }
 const oneRow = x => Array.isArray(x) ? x[0] : x;
 function feedHtml() {
-  if (!S.feed || !S.feed.length) return '';
-  return '<div class="m mt14">Recent games</div>' + S.feed.map(g => {
-    const res = oneRow(g.match_results), sets = res ? res.sets || [] : [], sa = wonSets(sets), w = sa > sets.length - sa ? 1 : 2, likes = (g.match_likes || []).length, liked = (g.match_likes || []).some(l => l.user_id === S.uid);
-    const team = t => members(g).filter(p => p.team === t).map(p => nm(p.user_id)).join(' & ');
-    return `<div class="card"><div class="row sp"><b>${esc(fmtDay(g.starts_at))}</b><span class="m">${esc(g.location)}</span></div>
-      <div class="mt8${w === 1 ? ' win' : ''}">${esc(team(1))}</div><div class="mt4${w === 2 ? ' win' : ''}">${esc(team(2))}</div><div class="big-score mt8">${esc(setsTxt(sets))}</div>
-      <div class="row sp mt8"><button class="b chip" data-a="like" data-id="${esc(g.id)}" aria-pressed="${liked}">${liked ? '♥' : '♡'} ${likes}</button><button class="b" data-a="game" data-id="${esc(g.id)}" data-from="games">Open</button></div></div>`;
+  if (!S.feed) return '<p class="m center pad-s">Loading…</p>';
+  return S.feed.map(g => {
+    const res = oneRow(g.match_results), sets = res ? res.sets || [] : [], sa = wonSets(sets), w = sa > sets.length - sa ? 1 : 2, likes = (g.match_likes || []).length, liked = (g.match_likes || []).some(l => l.user_id === S.uid), dl = (S.fdelta || {})[g.id];
+    const row = t => { const win = w === t, ps = members(g).filter(p => p.team === t); return `<div class="fr n${sets.length}${win ? ' win' : ''}"><div class="frp">${ps.map(p => `<span class="av">${esc(ini(p.user_id))}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`; };
+    return `<article class="card click" data-a="game" data-id="${esc(g.id)}" data-from="home" role="button" tabindex="0"><div class="row sp"><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))} · ${esc(g.location)}</div><span class="tag">${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></div>
+      <div class="ftbl">${row(1)}${row(2)}</div>${dl !== undefined ? `<div class="m mt8 ${Number(dl) >= 0 ? 'up' : 'down'}">Your level ${Number(dl) >= 0 ? '+' : ''}${Number(dl).toFixed(3)}</div>` : ''}
+      <div class="mt8"><button class="b" data-a="like" data-id="${esc(g.id)}" aria-pressed="${liked}">${liked ? 'Liked' : 'Like'}${likes ? ' · ' + likes : ''}</button></div></article>`;
   }).join('');
 }
 async function loadChats() {
@@ -698,24 +695,31 @@ async function loadChats() {
   if (r.error) { S.chats = []; return render(); }
   S.chats = r.data || []; await loadIds(S.chats.map(c => c.last_user)); render();
 }
-function chatsHtml() {
-  if (!S.chats || !S.chats.length) return '';
-  return '<div class="m mt14">Chats</div>' + S.chats.map(c => `<div class="card click" role="button" tabindex="0" data-a="chatopen" data-id="${esc(c.match_id)}"><div class="row sp"><div class="grow"><b>${esc(fmtDay(c.starts_at))} · ${esc(c.location)}</b><div class="m mt4">${c.last_body ? esc((c.last_user ? nm(c.last_user) + ': ' : '') + String(c.last_body).slice(0, 80)) : 'No messages yet'}</div></div>${Number(c.unread) > 0 ? `<span class="cnt">${Number(c.unread)}</span>` : ''}</div></div>`).join('') + '<div class="m mt14">Alerts</div>';
+function chatsTab() {
+  let h = hdr(`<button class="b" data-a="tab" data-t="home">← Back</button>`, '') + '<div class="t mt8">All my chats</div>' + errEl();
+  if (!S.chats) return h + '<p class="m center pad-s">Loading…</p>';
+  if (!S.chats.length) return h + '<div class="card m mt12">No chats yet. A chat opens with every game you join.</div>';
+  return h + S.chats.map(c => `<div class="card click" role="button" tabindex="0" data-a="chatopen" data-id="${esc(c.match_id)}"><div class="row sp"><div class="grow"><b>${esc(fmtDay(c.starts_at))} · ${esc(c.location)}</b><div class="m mt4">${c.last_body ? esc((c.last_user ? nm(c.last_user) + ': ' : '') + String(c.last_body).slice(0, 80)) : 'No messages yet'}</div></div>${Number(c.unread) > 0 ? `<span class="cnt">${Number(c.unread)}</span>` : ''}</div></div>`).join('');
 }
 const dayKey = d => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 function calHtml() {
   const now = new Date(), m = S.calM || (S.calM = new Date(now.getFullYear(), now.getMonth(), 1)), l = S.mine || [], by = {};
+  if (!S.calD) S.calD = dayKey(now);
   l.forEach(g => { (by[dayKey(g.starts_at)] = by[dayKey(g.starts_at)] || []).push(g); });
   const lead = (m.getDay() + 6) % 7, days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), today = dayKey(now);
-  let cells = ''; for (let i = 0; i < lead; i++) cells += '<span></span>';
+  let cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => `<span class="m">${x}</span>`).join(''); for (let i = 0; i < lead; i++) cells += '<span></span>';
   for (let d = 1; d <= days; d++) {
     const k = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-    cells += `<button class="cd${k === today ? ' td' : ''}${k === S.calD ? ' sl' : ''}" data-a="calday" data-k="${k}" aria-label="${d} ${esc(m.toLocaleDateString(undefined, { month: 'long' }))}${by[k] ? ', ' + by[k].length + ' game' + (by[k].length > 1 ? 's' : '') : ''}"><span>${d}</span>${by[k] ? '<i class="cdot"></i>' : ''}</button>`;
+    cells += `<button class="cd${k === today ? ' td' : ''}" data-a="calday" data-k="${k}" aria-pressed="${k === S.calD}" aria-label="${d} ${esc(m.toLocaleDateString(undefined, { month: 'long' }))}${by[k] ? ', ' + by[k].length + ' game' + (by[k].length > 1 ? 's' : '') : ''}">${d}${by[k] ? '<i class="cdot"></i>' : ''}</button>`;
   }
-  const sel = S.calD && by[S.calD] ? by[S.calD] : [];
-  return `<div class="card"><div class="row sp"><button class="b" data-a="calprev" aria-label="Previous month">‹</button><b>${esc(m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</b><button class="b" data-a="calnext" aria-label="Next month">›</button></div>
-    <div class="calg mt8">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<b class="m">${x}</b>`).join('')}${cells}</div></div>
-    ${S.calD ? (sel.length ? sel.map(g => card(g, 'games')).join('') : '<div class="card m">No games on this day.</div>') : '<div class="m center">Tap a day to see its games.</div>'}`;
+  const day = (by[S.calD] || []).slice().sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at)), st = g => new Date(g.ends_at) < now ? (g.status === 'completed' ? 'Played' : 'Score needed') : g.is_open ? 'Open game' : 'Upcoming';
+  const dl = new Date(S.calD + 'T00:00');
+  let h = hdr('<span class="t">Calendar</span>', ib('compete', 'cup', 'Competitions') + ib('open', 'search', 'Find a game') + ib('new', 'plus', 'Schedule a game', 0, 'ink')) + errEl();
+  if ((S.invs || []).length) h += '<div class="m mt8">Invitations</div>' + S.invs.map(g => card(g, 'games')).join('');
+  if (S.ld.mine && !S.mine) return h + '<p class="m center pad-s">Loading…</p>';
+  h += `<div class="card"><div class="row sp"><button class="b" data-a="calprev" aria-label="Previous month">‹</button><b>${esc(m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</b><button class="b" data-a="calnext" aria-label="Next month">›</button></div><div class="calg mt8">${cells}</div></div>`;
+  h += `<div class="card"><b>${esc(dl.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))}</b><div class="m mt4">${day.length ? day.length + ' game' + (day.length > 1 ? 's' : '') : 'No games scheduled this day.'}</div>` + day.map(g => `<div class="dgame" data-a="game" data-id="${esc(g.id)}" data-from="games" role="button" tabindex="0"><div class="m">${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))} · ${esc(g.location)}${g.court ? ' · ' + esc(g.court) : ''} · ${st(g)}</div><div class="mt8">${avRow(g)}</div>${g.event_name ? `<div class="m mt4">${esc(EVT[g.event_type] || g.event_type)} · ${esc(g.event_name)}</div>` : ''}</div>`).join('') + '</div>';
+  return h;
 }
 async function loadStats() {
   const a = await sb.from('match_players').select('match_id').eq('user_id', S.uid), ids = (a.data || []).map(x => x.match_id);
@@ -777,7 +781,7 @@ function ytCard(v) {
   return `<button class="vc ytc wide" data-a="ytplay" data-v="${esc(v.video_id)}"><div class="tl">${ico('play')}</div><b>${esc(v.title)}</b><span class="m">${meta}</span></button>`;
 }
 function mediaTab() {
-  let h = `<div class="row sp mt12"><div class="t">Media</div><button class="b" data-a="tab" data-t="home">← Back</button></div><div class="m mt8">Swipe sideways. Tap a video to play it here. Nothing from YouTube loads until you do.</div>`;
+  let h = hdr('<span class="t">Media</span>', '') + `<div class="m">Swipe sideways. Tap a video to play it here. Nothing from YouTube loads until you do.</div>`;
   const list = S.yt, ok = (list || []).filter(v => v.embeddable), off = (list || []).filter(v => !v.embeddable), cur = S.ytCur && ok.find(v => v.video_id === S.ytCur);
   const reels = ok.filter(v => v.is_short), vids = ok.filter(v => !v.is_short), ytUrl = v => (v.is_short ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + encodeURIComponent(v.video_id);
   if (cur) h += `<div class="card mt12"><b>${esc(cur.title)}</b><div class="ytwrap${cur.is_short ? ' sh' : ''} mt8"><iframe src="https://www.youtube-nocookie.com/embed/${esc(cur.video_id)}?rel=0&amp;modestbranding=1&amp;playsinline=1" title="${esc(cur.title)}" allow="fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe></div>
@@ -824,7 +828,7 @@ function standings(cp) {
   return Object.values(T).map(r => Object.assign(r, { pts: r.w * 3 })).sort((x, y) => y.pts - x.pts || (y.sf - y.sa) - (x.sf - x.sa) || (y.gf - y.ga) - (x.gf - x.ga) || nm(x.id).localeCompare(nm(y.id)));
 }
 function compListTab() {
-  let h = `<div class="row sp mt12"><div class="t">Competitions</div><button class="b" data-a="tab" data-t="compnew">New competition</button></div>${errEl()}`;
+  let h = bk('games') + `<div class="row sp mt8"><div class="t">Competitions</div><button class="b" data-a="tab" data-t="compnew">New competition</button></div>${errEl()}`;
   if (!S.comps) return h + '<p class="m center pad-s">Loading…</p>';
   return h + (S.comps.map(c => `<div class="card click" role="button" tabindex="0" data-a="comp" data-id="${esc(c.id)}"><div class="row sp"><b>${esc(c.name)}</b><span class="tag">${esc(CK[c.kind] || c.kind)}</span></div>
     <div class="m mt4">${c.organizer_id === S.uid ? 'You organize this' : 'Organized by ' + esc(nm(c.organizer_id))} · ${(c.competition_players || []).length} players</div></div>`).join('') || '<div class="card m">No competitions yet. Create one with your friends.</div>');
@@ -958,7 +962,7 @@ async function loadProfile() {
   S.profile = data;
   if (data.level === null) { S.ans = {}; S.step = 'q'; return go('level'); }
   const ad = await sb.rpc('is_admin'); S.isAdmin = ad.data === true;
-  go('home'); startPoll(); loadGames('mine'); loadGames('open'); loadFeed(); openHash();
+  go('home'); startPoll(); loadGames('mine'); loadFeed(); loadChats(); openHash();
 }
 
 async function onAuth(ev, session) {
@@ -981,7 +985,7 @@ const actions = {
   logout: async () => { stopChat(); if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; } S.unread = 0; S.notes = null; S.soc = null; S.sr = null; S.priv = null; S.pvd = null; S.isAdmin = false; S.adm = null; S.comps = null; S.comp = null; S.fb = null; S.coach = null; S.myreq = null; S.invs = []; S.invites = []; S.feed = null; S.chats = null; S.stats = null; S.troph = null; S.ptroph = null; S.pend = []; S.calD = null; await sb.auth.signOut(); S.uid = null; S.profile = null; S.tab = 'home'; S.mine = S.open = S.cur = null; S.pf = {}; S.flash = null; go('entry'); },
   tab: d => tab(d.t),
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
-  game: d => { stopChat(); S.tab = 'game'; S.from = d.from === 'open' ? 'open' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.pend = []; render(); loadOne(d.id); },
+  game: d => { stopChat(); S.tab = 'game'; S.from = d.from === 'open' ? 'open' : d.from === 'home' ? 'home' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.pend = []; render(); loadOne(d.id); },
   leaveask: () => { S.leaving = true; render(); },
   player: async d => {
     if (!isUuid(d.id)) return;
@@ -1073,9 +1077,8 @@ const actions = {
     if (r.error && r.error.code !== '23505') { S.err = 'We could not save your like.'; return render(); }
     g.match_likes = has ? g.match_likes.filter(l => l.user_id !== S.uid) : (g.match_likes || []).concat([{ user_id: S.uid }]); render();
   },
-  gview: d => { if (d.v === 'list' || d.v === 'cal') { S.gview = d.v; render(); } },
-  calprev: () => { const m = S.calM || new Date(); S.calM = new Date(m.getFullYear(), m.getMonth() - 1, 1); S.calD = null; render(); },
-  calnext: () => { const m = S.calM || new Date(); S.calM = new Date(m.getFullYear(), m.getMonth() + 1, 1); S.calD = null; render(); },
+  calprev: () => { const m = S.calM || new Date(); S.calM = new Date(m.getFullYear(), m.getMonth() - 1, 1); render(); },
+  calnext: () => { const m = S.calM || new Date(); S.calM = new Date(m.getFullYear(), m.getMonth() + 1, 1); render(); },
   calday: d => { if (/^\d{4}-\d{2}-\d{2}$/.test(d.k || '')) { S.calD = d.k; render(); } },
   crange: d => { if (RANGES.some(x => x[0] === d.v)) { S.crange = d.v; render(); } },
   prole: d => { if (['all', 'coach', 'org'].includes(d.v)) { S.prole = d.v; S.sr = null; render(); } },
