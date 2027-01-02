@@ -158,3 +158,4 @@ a.b{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .cd{position:relative;min-height:42px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1);color:inherit;padding:0;font-size:15px}
 .cd.td{text-decoration:underline}.cd[aria-pressed="true"]{background:var(--text-accent);border-color:var(--text-accent);color:var(--surface-2)}
 .dgame{border-top:1px solid var(--border);padding:10px 0;cursor:pointer;margin-top:8px}
+.nogames{min-height:150px;display:flex;align-items:center;justify-content:center;text-align:center}

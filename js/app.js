@@ -682,6 +682,7 @@ async function loadFeed() {
 const oneRow = x => Array.isArray(x) ? x[0] : x;
 function feedHtml() {
   if (!S.feed) return '<p class="m center pad-s">Loading…</p>';
+  if (!S.feed.length) return '<article class="card nogames"><span class="m">No Games to Display in Your Community</span></article>';
   return S.feed.map(g => {
     const res = oneRow(g.match_results), sets = res ? res.sets || [] : [], sa = wonSets(sets), w = sa > sets.length - sa ? 1 : 2, likes = (g.match_likes || []).length, liked = (g.match_likes || []).some(l => l.user_id === S.uid), dl = (S.fdelta || {})[g.id];
     const row = t => { const win = w === t, ps = members(g).filter(p => p.team === t); return `<div class="fr n${sets.length}${win ? ' win' : ''}"><div class="frp">${ps.map(p => `<span class="av">${esc(ini(p.user_id))}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`; };
