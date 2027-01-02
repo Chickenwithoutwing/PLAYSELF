@@ -35,9 +35,17 @@ Padel app: schedule games, find players at your level. Static site (GitHub Pages
 - [x] Calendar view, add to calendar (.ics with alarm), shareable game link (`#g=<id>`)
 - [x] Level chart, win stats, trophies; find players by role, city and club
 - [x] Change password; privacy and terms pages (drafts, need a lawyer)
-- [ ] Delete account, Media tab, push/email notifications, Google and Apple sign-in
+- [x] Delete account, Media tab, help page (below)
+- [ ] Push/email notifications, Google and Apple sign-in
 
 ## Media (YouTube)
 - Channels are listed in `media_sources` (admin console, Profile > Admin > Video channels).
 - The Supabase Edge Function `media-refresh` reads each channel's public YouTube feed (at most every 6 hours, or when an admin taps Refresh) and saves the 12 newest videos per channel in `media_videos`. Videos that cannot be embedded are listed with a link to YouTube.
 - Videos play in the privacy-friendly player (`youtube-nocookie.com`) only after a tap. CSP allows that one frame host.
+
+## Help page (FAQ)
+- Opened from the **?** icon at the top right of Home (tab id `faq`, function `faqTab()` in `js/app.js`).
+- A plain-language "How PLAYSELF works" page for players of all ages: a welcome card with the banner, then tap-to-open questions in four sections (Getting started, Playing games, After the game, Friends and community, Reminders and safety).
+- The text lives in the `FAQ` array in `js/app.js` (section title plus a list of question and answer pairs; answers are static HTML written by us, never user input). Edit it there, and update it whenever a feature changes.
+- Key messages it must keep: build your community in the app, and PLAYSELF does **not** book courts (clubs use their own apps).
+- The questions are native `<details>` elements, so they work without extra scripts (the CSP allows no inline scripts).
