@@ -239,7 +239,7 @@ const RPC_MSG = {
 const rpcErr = e => RPC_MSG[(e && e.message) || ''] || 'Something went wrong. Please try again.';
 const safeLink = u => /^https?:\/\//i.test(u || '') ? u : '';
 
-const GSEL = 'id,created_by,type,starts_at,ends_at,location,is_open,status,event_type,event_name,gender,court,city,event_link,match_players(team,side,user_id,invite)';
+const GSEL = 'id,created_by,type,starts_at,ends_at,location,is_open,status,event_type,event_name,gender,court,city,event_link,competition_id,match_players(team,side,user_id,invite)';
 async function loadProfiles(rows) {
   const ids = [...new Set(rows.flatMap(g => (g.match_players || []).map(p => p.user_id)).concat(rows.map(g => g.created_by)))].filter(id => !S.pf[id]);
   if (!ids.length) return;
@@ -394,7 +394,7 @@ function tab(t) {
   S.alOpen = false; S.guesting = false; stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.compEdit = null; S.cmDel = null; S.cdel = false; S.replyId = null;
   render();
   if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') loadNotes(); else if (t === 'chats') loadChats(); else if (t === 'profile') { loadSocial(); loadPriv(); loadHelp(); loadStats(); }
-  else if (t === 'media') { S.ytCur = null; loadMyMedia(); loadYt(); } else if (t === 'compete') loadComps(); else if (t === 'compnew') { if (!S.soc) loadSocial(); } else if (t === 'admin') loadAdmin();
+  else if (t === 'media') { S.ytCur = null; loadMyMedia(); loadYt(); } else if (t === 'compete') loadComps(); else if (t === 'new' && !S.comps) loadComps(); else if (t === 'compnew') { if (!S.soc) loadSocial(); } else if (t === 'admin') loadAdmin();
   else if (t === 'home') { loadGames('mine'); loadFeed(); loadChats(); loadUnread(); } else loadUnread();
 }
 
@@ -464,7 +464,7 @@ function gameTab() {
     <div class="card"><b>Details</b><div class="dgrid"><dl class="drows">
       ${drow('Host', g.created_by === S.uid ? 'You' : esc(nm(g.created_by)))}${drow('Date', esc(fmtDay(g.starts_at)) + ', ' + esc(fmtTime(g.starts_at)) + '–' + esc(fmtTime(g.ends_at)) + '<span class="m dd">' + esc(dur) + '</span>')}
       ${drow('Place', `${g.court ? esc(g.court) + ' · ' : ''}${esc(g.location)}${g.city ? ' · ' + esc(g.city) : ''}`)}
-      ${drow('Event', esc(EVT[g.event_type] || g.event_type) + (g.event_name ? ' · ' + esc(g.event_name) : ''))}
+      ${drow('Event', g.competition_id && isUuid(g.competition_id) ? `<button class="lk" data-a="comp" data-id="${esc(g.competition_id)}">${esc(EVT[g.event_type] || g.event_type)}${g.event_name ? ' · ' + esc(g.event_name) : ''}</button>` : esc(EVT[g.event_type] || g.event_type) + (g.event_name ? ' · ' + esc(g.event_name) : ''))}
       ${drow('Link', link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Event page</a>` : 'No link added')}
     </dl><div class="dlvl"><span class="m">Level</span><div class="biglv">${avg !== null ? avg.toFixed(2) : '–'}</div>${avg !== null ? `<span class="m">average</span><span class="m">${Math.min(...lvls).toFixed(2)} – ${Math.max(...lvls).toFixed(2)}</span>` : ''}</div></div>
     <div class="row w mt8"><span class="tag">${esc(TYPE[g.type] || g.type)}</span><span class="tag">${esc(GEN[g.gender] || g.gender)}</span><span class="tag">${g.status === 'cancelled' ? 'Cancelled' : f > 0 ? f + ' spot' + (f > 1 ? 's' : '') + ' left' : 'Full'}</span></div></div>
@@ -483,6 +483,8 @@ function invitedHtml(g) {
   if (!l.length || !isMember(g) && g.created_by !== S.uid) return '';
   return `<div class="card"><b>Invited</b><div class="m mt4">Waiting for an answer. An invitation does not take a spot until it is accepted.</div>${l.map(i => `<div class="row sp prow"><span>${esc(nm(i.user_id))}</span><span class="m">Invited</span></div>`).join('')}</div>`;
 }
+const myComps = () => (S.comps || []).filter(c => c.organizer_id === S.uid || (c.competition_players || []).some(p => p.user_id === S.uid));
+const compSel = (id, cur) => `<label class="l" for="${id}">Competition in PLAYSELF (optional)</label><select id="${id}"><option value="">None (casual, or not in the app)</option>${myComps().map(c => `<option value="${esc(c.id)}"${c.id === cur ? ' selected' : ''}>${esc(CK[c.kind] || c.kind)} · ${esc(c.name)}</option>`).join('')}</select><div class="m mt4">If the league or tournament is not in the app yet, leave this empty and just type its name below.</div>`;
 function newTab() {
   const def = new Date(Date.now() + 864e5); def.setMinutes(0, 0, 0); def.setHours(def.getHours() + 1);
   const pad = n => String(n).padStart(2, '0'), dv = `${def.getFullYear()}-${pad(def.getMonth() + 1)}-${pad(def.getDate())}T${pad(def.getHours())}:00`;
@@ -494,6 +496,7 @@ function newTab() {
     ${inp('npl', 'Where (club or place)', 'text', `maxlength="80" value="${esc(S.profile.plays_at === 'No club yet' ? '' : S.profile.plays_at)}"`)}
     <div class="two">${inp('nco', 'Court (optional)', 'text', 'maxlength="30"')}${inp('nci', 'City', 'text', `maxlength="40" value="${esc(S.profile.city)}"`)}</div>
     ${sel('net', 'Kind of event', [['casual', 'Casual'], ['tournament', 'Tournament'], ['mix', 'Mix'], ['league', 'League']], 'casual')}
+    ${compSel('ncp', '')}
     ${inp('nen', 'Event name (optional)', 'text', 'maxlength="60"')}
     ${inp('nli', 'Event link (optional)', 'url', 'maxlength="200" placeholder="https://"')}
     ${sel('nge', 'Players', [['mixed', 'Mixed'], ['male', 'Men'], ['female', 'Women']], 'mixed')}
@@ -683,6 +686,7 @@ function editForm(g) {
     ${inp('epl', 'Where (club or place)', 'text', `maxlength="80" value="${esc(g.location)}"`)}
     <div class="two">${inp('eco', 'Court (optional)', 'text', `maxlength="30" value="${esc(g.court || '')}"`)}${inp('eci', 'City', 'text', `maxlength="40" value="${esc(g.city || '')}"`)}</div>
     ${sel('eet', 'Kind of event', [['casual', 'Casual'], ['tournament', 'Tournament'], ['mix', 'Mix'], ['league', 'League']], g.event_type)}
+    ${compSel('ecp', g.competition_id || '')}
     ${inp('een', 'Event name (optional)', 'text', `maxlength="60" value="${esc(g.event_name || '')}"`)}
     ${inp('eli', 'Event link (optional)', 'url', `maxlength="200" placeholder="https://" value="${esc(g.event_link || '')}"`)}
     ${sel('ege', 'Players', [['mixed', 'Mixed'], ['male', 'Men'], ['female', 'Women']], g.gender)}
@@ -925,14 +929,15 @@ async function loadComps() {
   S.comps = r.data || []; await loadIds(S.comps.map(c => c.organizer_id)); S.err = null; render();
 }
 async function loadComp(id) {
-  const [c, p, m] = await Promise.all([
+  const [c, p, m, gm] = await Promise.all([
     sb.from('competitions').select('id,organizer_id,kind,name,created_at').eq('id', id).maybeSingle(),
     sb.from('competition_players').select('user_id').eq('competition_id', id),
-    sb.from('competition_matches').select('id,stage,round_name,team_a,team_b,sets,position').eq('competition_id', id).order('position', { ascending: true })
+    sb.from('competition_matches').select('id,stage,round_name,team_a,team_b,sets,position').eq('competition_id', id).order('position', { ascending: true }),
+    sb.from('matches').select('id,starts_at,location,type,status,match_players(team,user_id,invite),match_results(sets)').eq('competition_id', id).neq('status', 'cancelled').order('starts_at', { ascending: false }).limit(50)
   ]);
   if (c.error || !c.data) { S.comp = null; S.err = 'This competition is not available.'; return render(); }
-  const players = (p.data || []).map(x => x.user_id); await loadIds(players.concat(c.data.organizer_id));
-  S.comp = { c: c.data, players, matches: m.data || [] }; S.err = null; render();
+  const players = (p.data || []).map(x => x.user_id), games = gm.error ? [] : (gm.data || []); await loadIds(players.concat(c.data.organizer_id, games.flatMap(g => (g.match_players || []).map(x => x.user_id))));
+  S.comp = { c: c.data, players, matches: m.data || [], games }; S.err = null; render();
 }
 const teamTxt = ids => (ids || []).map(nm).join(' & ');
 const wonSets = s => (s || []).filter(x => x[0] > x[1]).length;
@@ -1013,6 +1018,13 @@ function compView() {
       ${st.map((r, i) => `<div class="tr"><span>${r.pos}</span><span class="nmc">${esc(nm(r.id))}</span><span>${r.p}</span><span>${r.w}</span><span>${r.l}</span><b>${r.pts}</b></div>`).join('')}</div></div>`;
     const rounds = [...new Set(cp.matches.map(m => m.round_name))];
     h += rounds.length ? rounds.map(r => `<div class="m mt14">${esc(r || 'Matches')}</div>` + cp.matches.filter(m => m.round_name === r).map(mrow).join('')).join('') : '<div class="card m">No matches yet.</div>';
+  }
+  if ((cp.games || []).length) {
+    h += '<div class="m mt14">Games played in PLAYSELF</div>' + cp.games.map(g => {
+      const res = oneRow(g.match_results), sets = res ? res.sets || [] : [], w = winnerOf(sets), acc = (g.match_players || []).filter(x => x.invite === 'accepted');
+      const row = t => `<div class="fr n${sets.length}${sets.length && w === t ? ' win' : ''}"><div class="frp">${acc.filter(x => x.team === t).map(x => `<span class="av">${esc(ini(x.user_id))}</span>`).join('')}${sets.length && w === t ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`;
+      return `<div class="card click" role="button" tabindex="0" data-a="game" data-id="${esc(g.id)}" data-from="games"><div class="row sp"><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(g.location)}</div><span class="tag">${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></div><div class="ftbl">${row(1)}${row(2)}</div></div>`;
+    }).join('');
   }
   if (org) {
     const sel = (id, label, opt) => `<div><label class="l" for="${id}">${label}</label><select id="${id}"><option value="">${opt ? '—' : 'Choose'}</option>${opts}</select></div>`;
@@ -1386,6 +1398,7 @@ const forms = {
     if (!Number.isInteger(dur) || dur < 30 || dur > 240) return say('Check the duration.');
     busy(true);
     const { error } = await sb.rpc('edit_match', { mid: g.id, p_starts: start.toISOString(), p_ends: new Date(start.getTime() + dur * 60000).toISOString(), p_location: pl, p_link: li, p_open: document.getElementById('eop').checked, p_event_type: val('eet'), p_event_name: en, p_gender: val('ege'), p_court: co, p_city: ci });
+    if (!error) { const cp = val('ecp'); if ((cp || '') !== (g.competition_id || '')) await sb.rpc('set_match_competition', { p_match: g.id, p_comp: isUuid(cp) ? cp : null }); }
     busy(false);
     if (error) return say(rpcErr(error));
     S.editing = false; S.mine = null; S.open = null; S.flash = 'Game updated. The players were told.'; await loadOne(g.id);
@@ -1567,12 +1580,13 @@ const forms = {
     if (li && !/^https?:\/\//i.test(li)) return say('The link must start with http:// or https://');
     if (!['friendly', 'competitive'].includes(val('nt')) || ![60, 90, 120].includes(dur)) return say('Check the game type and duration.');
     busy(true);
-    const { error } = await sb.rpc('create_match', {
+    const { data: newId, error } = await sb.rpc('create_match', {
       p_type: val('nt'), p_starts: start.toISOString(), p_ends: new Date(start.getTime() + dur * 60000).toISOString(),
       p_location: pl, p_link: li, p_open: document.getElementById('nop').checked,
       p_slots: [{ user_id: S.uid, team: Number(pos[0]), side: pos[1] }],
       p_event_type: val('net'), p_event_name: en, p_gender: val('nge'), p_court: co, p_city: ci
     });
+    if (!error && isUuid(val('ncp')) && isUuid(newId)) await sb.rpc('set_match_competition', { p_match: newId, p_comp: val('ncp') });
     busy(false);
     if (error) return say(rpcErr(error));
     S.mine = null; S.open = null; tab('games'); S.flash = 'Game created.'; render();

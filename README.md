@@ -49,3 +49,9 @@ Padel app: schedule games, find players at your level. Static site (GitHub Pages
 - The text lives in the `FAQ` array in `js/app.js` (section title plus a list of question and answer pairs; answers are static HTML written by us, never user input). Edit it there, and update it whenever a feature changes.
 - Key messages it must keep: build your community in the app, and PLAYSELF does **not** book courts (clubs use their own apps).
 - The questions are native `<details>` elements, so they work without extra scripts (the CSP allows no inline scripts).
+
+## Competitions and games
+- Every signed-in user can read every competition (league, tournament, mix, free). Only the organizer can add players (`add_competition_player`), add matches and enter results.
+- Matches inside a competition open a details page (`cmatchTab`); its Event row links back to the competition.
+- A normal game can optionally belong to a competition (`matches.competition_id`, set with `set_match_competition`, creator only). Its Event row then links to the competition, and the competition page lists it under "Games played in PLAYSELF". A game tagged League or Tournament with no link is a competition that is not in the app yet (plain text event name).
+- League points are individual: both players of the winning pair get 3 points; equal points share a position.

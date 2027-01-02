@@ -127,3 +127,7 @@ end $$;
 update matches set event_type = 'league', event_name = 'Lisbon Winter League' where id = 'dddddddd-1000-4000-8000-000000000012';
 update matches set event_type = 'tournament', event_name = 'Cascais Open' where id = 'dddddddd-1000-4000-8000-000000000013';
 update matches set event_type = 'mix', event_name = 'Mixed social' where id = 'dddddddd-1000-4000-8000-000000000014';
+
+-- Link two finished games to the dummy competitions (needs matches.competition_id)
+update matches set competition_id = 'dddddddd-2000-4000-8000-000000000001', event_name = 'Lisbon Winter League', event_type = 'league' where id = 'dddddddd-1000-4000-8000-000000000012';
+update matches set competition_id = 'dddddddd-2000-4000-8000-000000000002', event_name = 'Summer Social 2026', event_type = 'tournament' where id = 'dddddddd-1000-4000-8000-000000000013';
