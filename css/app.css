@@ -200,3 +200,5 @@ button.pbd[aria-pressed="true"]{border-color:var(--text-accent);border-width:2px
 .fa{padding:0 16px 14px;font-size:15px;line-height:1.5}.fa p{margin:8px 0}.fa ul,.fa ol{margin:8px 0;padding-left:22px}.fa li{margin:4px 0}
 
 .likeb{display:inline-flex;align-items:center;gap:6px;min-height:40px}.likeb .ic{width:20px;height:20px}.likeb.on{color:var(--text-accent);border-color:var(--text-accent)}.likeb.on .ic{fill:currentColor;fill-opacity:.25}
+
+.tag.evt{display:inline-flex;align-items:center;gap:5px}.tag.evt .ic{width:14px;height:14px;display:block}.tag.evt>span{display:inline-flex}

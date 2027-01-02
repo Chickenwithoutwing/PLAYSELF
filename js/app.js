@@ -28,6 +28,7 @@ const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note:
 
 const ICONS = {
   play: 'M8 5v14l11-7z',
+  podium: 'M3 21h18M9 21V10h6v11M3 21v-6h6M15 21v-8h6v8M12 3l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2L9 5.3 11 5z',
   thumb: 'M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9z',
   help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.2 9a3 3 0 1 1 4.6 2.5c-.9.6-1.8 1.2-1.8 2.5M12 17.2a.3.3 0 1 0 0 .01',
   share: 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
@@ -750,7 +751,7 @@ function feedHtml() {
   return S.feed.map(g => {
     const res = oneRow(g.match_results), sets = res ? res.sets || [] : [], sa = wonSets(sets), w = sa > sets.length - sa ? 1 : 2, likes = (g.match_likes || []).length, liked = (g.match_likes || []).some(l => l.user_id === S.uid), dl = (S.fdelta || {})[g.id];
     const row = t => { const win = w === t, ps = members(g).filter(p => p.team === t); return `<div class="fr n${sets.length}${win ? ' win' : ''}"><div class="frp">${ps.map(p => `<span class="av">${esc(ini(p.user_id))}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`; };
-    return `<article class="card click" data-a="game" data-id="${esc(g.id)}" data-from="home" role="button" tabindex="0"><div class="row sp"><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))} · ${esc(g.location)}</div><span class="tag">${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></div>
+    return `<article class="card click" data-a="game" data-id="${esc(g.id)}" data-from="home" role="button" tabindex="0"><div class="row sp"><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))} · ${esc(g.location)}</div><span class="tag evt">${g.event_type === 'league' ? `<span title="League" aria-label="League">${ico('podium')}</span>` : g.event_type === 'tournament' || g.event_type === 'mix' ? `<span title="${g.event_type === 'mix' ? 'Mixed event' : 'Tournament'}" aria-label="${g.event_type === 'mix' ? 'Mixed event' : 'Tournament'}">${ico('cup')}</span>` : ''}${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></div>
       <div class="ftbl">${row(1)}${row(2)}</div>${dl !== undefined ? `<div class="m mt8 ${Number(dl) >= 0 ? 'up' : 'down'}">Your level ${Number(dl) >= 0 ? '+' : ''}${Number(dl).toFixed(3)}</div>` : ''}
       <div class="mt8"><button class="b likeb${liked ? ' on' : ''}" data-a="like" data-id="${esc(g.id)}" aria-pressed="${liked}" aria-label="${liked ? 'Remove your like' : 'Like this game'}" title="${liked ? 'Remove your like' : 'Like this game'}">${ico('thumb')}${likes ? '<span>' + likes + '</span>' : ''}</button></div></article>`;
   }).join('');
