@@ -218,7 +218,7 @@ const RPC_MSG = {
   'result already recorded': 'The result of this game is already recorded.', 'sets are level': 'The sets cannot be level. One team must win more sets.',
   'invalid set': 'Check the set scores: 0 to 7, and a set cannot be tied.', 'invalid sets': 'Enter between 1 and 3 sets.',
   'not enough players': 'At least two players are needed to record a result.', 'only players can propose': 'Only players of this game can do this.',
-  'cannot report': 'You cannot report this message.', 'only the organizer': 'Only the organizer can do this.', 'already in': 'This player is already in.', 'player not found': 'Player not found.', 'too many players': 'This competition is full.',
+  'cannot report': 'You cannot report this message.', 'only the organizer': 'Only an organizer can do this.', 'only the creator': 'Only the person who created it can do this.', 'already the creator': 'The creator is always an organizer.', 'already in': 'This player is already in.', 'player not found': 'Player not found.', 'too many players': 'This competition is full.',
   'you can only invite friends': 'You can only invite your friends.', 'this player has not set a level yet': 'This player has not set a level yet.',
   'you cannot invite this player': 'You cannot invite this player.', 'only players can invite': 'Only players of this game can invite.',
   'no invitation': 'This invitation is no longer available.', 'you blocked this player': 'You blocked this player. Unblock them first.',
@@ -483,8 +483,9 @@ function invitedHtml(g) {
   if (!l.length || !isMember(g) && g.created_by !== S.uid) return '';
   return `<div class="card"><b>Invited</b><div class="m mt4">Waiting for an answer. An invitation does not take a spot until it is accepted.</div>${l.map(i => `<div class="row sp prow"><span>${esc(nm(i.user_id))}</span><span class="m">Invited</span></div>`).join('')}</div>`;
 }
-const myComps = () => (S.comps || []).filter(c => c.organizer_id === S.uid || (c.competition_players || []).some(p => p.user_id === S.uid));
-const compSel = (id, cur) => `<label class="l" for="${id}">Competition in PLAYSELF (optional)</label><select id="${id}"><option value="">None (casual, or not in the app)</option>${myComps().map(c => `<option value="${esc(c.id)}"${c.id === cur ? ' selected' : ''}>${esc(CK[c.kind] || c.kind)} · ${esc(c.name)}</option>`).join('')}</select><div class="m mt4">If the league or tournament is not in the app yet, leave this empty and just type its name below.</div>`;
+const isOrgOf = c => c.organizer_id === S.uid || (c.competition_players || []).some(p => p.user_id === S.uid && p.role === 'organizer');
+const myComps = () => (S.comps || []).filter(isOrgOf);
+const compSel = (id, cur) => `<label class="l" for="${id}">Competition in PLAYSELF (optional, organizers only)</label><select id="${id}"><option value="">None (casual, or not in the app)</option>${myComps().map(c => `<option value="${esc(c.id)}"${c.id === cur ? ' selected' : ''}>${esc(CK[c.kind] || c.kind)} · ${esc(c.name)}</option>`).join('')}</select><div class="m mt4">If the league or tournament is not in the app yet, leave this empty and just type its name below.</div>`;
 function newTab() {
   const def = new Date(Date.now() + 864e5); def.setMinutes(0, 0, 0); def.setHours(def.getHours() + 1);
   const pad = n => String(n).padStart(2, '0'), dv = `${def.getFullYear()}-${pad(def.getMonth() + 1)}-${pad(def.getDate())}T${pad(def.getHours())}:00`;
@@ -788,7 +789,7 @@ const FAQ = [
   ]],
   ['Friends and community', [
     ['How do I add friends?', '<p>Open a player’s profile (tap their picture) and tap <b>Add friend</b>. When they accept, you are friends. Your requests and friends are in your <b>Profile</b>, under the friends icon.</p>'],
-    ['What are leagues and tournaments?', '<p>In <b>Calendar</b>, tap the <b>trophy</b>. There you can see every league, tournament and mixed event, also the ones organised by other people, or create your own. Tap a match to see its details, and tap the event name there to go back to the competition. Only the organiser can add players and enter the results. Winners get a trophy in their profile.</p>'],
+    ['What are leagues and tournaments?', '<p>In <b>Calendar</b>, tap the <b>trophy</b>. There you can see every league, tournament and mixed event, also the ones organised by other people, or create your own. Tap a match to see its details, and tap the event name there to go back to the competition. Only the organisers can add players, create games and enter the results. The person who creates a competition can make other players organisers too. Winners get a trophy in their profile.</p>'],
     ['What can I see in my profile?', '<p>Your level, games played, trophies, friends, your progress chart and how reliable you are. Tap the <b>pencil</b> to change your details.</p>']
   ]],
   ['Reminders and safety', [
@@ -924,20 +925,20 @@ const CDESC = { league: 'Played in pairs over several rounds, and the partners c
 const STAGE = { league: 'round', tournament: 'knockout', mix: 'round', free: 'free' };
 const KO = ['Round of 16', 'Quarterfinal', 'Semifinal', 'Final'];
 async function loadComps() {
-  const r = await sb.from('competitions').select('id,organizer_id,kind,name,created_at,competition_players(user_id)').order('created_at', { ascending: false });
+  const r = await sb.from('competitions').select('id,organizer_id,kind,name,created_at,competition_players(user_id,role)').order('created_at', { ascending: false });
   if (r.error) { S.err = 'We could not load your competitions.'; S.comps = S.comps || []; return render(); }
   S.comps = r.data || []; await loadIds(S.comps.map(c => c.organizer_id)); S.err = null; render();
 }
 async function loadComp(id) {
   const [c, p, m, gm] = await Promise.all([
     sb.from('competitions').select('id,organizer_id,kind,name,created_at').eq('id', id).maybeSingle(),
-    sb.from('competition_players').select('user_id').eq('competition_id', id),
+    sb.from('competition_players').select('user_id,role').eq('competition_id', id),
     sb.from('competition_matches').select('id,stage,round_name,team_a,team_b,sets,position').eq('competition_id', id).order('position', { ascending: true }),
     sb.from('matches').select('id,starts_at,location,type,status,match_players(team,user_id,invite),match_results(sets)').eq('competition_id', id).neq('status', 'cancelled').order('starts_at', { ascending: false }).limit(50)
   ]);
   if (c.error || !c.data) { S.comp = null; S.err = 'This competition is not available.'; return render(); }
-  const players = (p.data || []).map(x => x.user_id), games = gm.error ? [] : (gm.data || []); await loadIds(players.concat(c.data.organizer_id, games.flatMap(g => (g.match_players || []).map(x => x.user_id))));
-  S.comp = { c: c.data, players, matches: m.data || [], games }; S.err = null; render();
+  const players = (p.data || []).map(x => x.user_id), roles = {}; (p.data || []).forEach(x => { roles[x.user_id] = x.role; }); const games = gm.error ? [] : (gm.data || []); await loadIds(players.concat(c.data.organizer_id, games.flatMap(g => (g.match_players || []).map(x => x.user_id))));
+  S.comp = { c: c.data, players, roles, matches: m.data || [], games }; S.err = null; render();
 }
 const teamTxt = ids => (ids || []).map(nm).join(' & ');
 const wonSets = s => (s || []).filter(x => x[0] > x[1]).length;
@@ -957,7 +958,7 @@ function compListTab() {
   const f = S.cflt || 'all', mineC = c => c.organizer_id === S.uid || (c.competition_players || []).some(p => p.user_id === S.uid);
   h += `<div class="row w mt8"><button class="b chip" data-a="cflt" data-v="all" aria-pressed="${f === 'all'}">All competitions</button><button class="b chip" data-a="cflt" data-v="mine" aria-pressed="${f === 'mine'}">Mine</button></div>`;
   return h + (S.comps.filter(c => f === 'all' || mineC(c)).map(c => `<div class="card click" role="button" tabindex="0" data-a="comp" data-id="${esc(c.id)}"><div class="row sp"><b>${esc(c.name)}</b><span class="tag">${esc(CK[c.kind] || c.kind)}</span></div>
-    <div class="m mt4">${c.organizer_id === S.uid ? 'You organize this' : 'Organized by ' + esc(nm(c.organizer_id))} · ${(c.competition_players || []).length} players</div></div>`).join('') || '<div class="card m mt12">No competitions to show. Create one with your friends.</div>');
+    <div class="m mt4">${isOrgOf(c) ? 'You organize this' : 'Organized by ' + esc(nm(c.organizer_id))} · ${(c.competition_players || []).length} players</div></div>`).join('') || '<div class="card m mt12">No competitions to show. Create one with your friends.</div>');
 }
 function compNewTab() {
   const fr = S.soc ? S.soc.friends : null;
@@ -991,7 +992,7 @@ function cmatchTab() {
 function compView() {
   const back = `<button class="b" data-a="tab" data-t="compete">← Back</button>`, cp = S.comp;
   if (!cp) return `<div class="mt12">${back}</div>${errEl() || '<p class="m center pad-s">Loading…</p>'}`;
-  const c = cp.c, org = c.organizer_id === S.uid;
+  const c = cp.c, creator = c.organizer_id === S.uid, org = creator || (cp.roles || {})[S.uid] === 'organizer';
   const opts = cp.players.map(id => `<option value="${esc(id)}">${esc(nm(id))}</option>`).join('');
   const sets3 = n => `<div class="setrow"><span class="m">Set ${n}</span><input id="s${n}a" type="number" min="0" max="7" inputmode="numeric" aria-label="Set ${n} team A"><span>–</span><input id="s${n}b" type="number" min="0" max="7" inputmode="numeric" aria-label="Set ${n} team B"></div>`;
   const mrow = m => {
@@ -1034,13 +1035,13 @@ function compView() {
       <div class="m mt8">Team A</div><div class="two">${sel('ca1', 'Player 1', false)}${sel('ca2', 'Player 2 (optional)', true)}</div>
       <div class="m mt8">Team B</div><div class="two">${sel('cb1', 'Player 1', false)}${sel('cb2', 'Player 2 (optional)', true)}</div>
       <div id="camsg" class="msg" role="alert"></div><button type="submit" class="big p">Add match</button></form>`;
-    h += S.cdel ? `<div class="card"><div class="m">Delete this competition and all its matches?</div><div class="row mt8"><button class="b" data-a="cdelyes">Yes, delete</button><button class="b" data-a="cdelno">No</button></div></div>` : `<button class="big mt12" data-a="cdelask">Delete competition</button>`;
+    h += !creator ? '' : S.cdel ? `<div class="card"><div class="m">Delete this competition and all its matches?</div><div class="row mt8"><button class="b" data-a="cdelyes">Yes, delete</button><button class="b" data-a="cdelno">No</button></div></div>` : `<button class="big mt12" data-a="cdelask">Delete competition</button>`;
   }
   if (org) {
     const fr = ((S.soc && S.soc.friends) || []).filter(id => !cp.players.includes(id));
-    h += `<form class="card" data-f="cpadd" novalidate><b>Add a player</b><div class="m mt4">Only you, as the organizer, can add players.</div>${fr.length ? `<label class="l" for="cpp">Friend</label><select id="cpp"><option value="">Choose</option>${fr.map(id => `<option value="${esc(id)}">${esc(nm(id))}</option>`).join('')}</select><div id="cpmsg" class="msg" role="alert"></div><button type="submit" class="big p">Add player</button>` : '<div class="m mt8">All your friends are already in. Add more friends in your profile to invite more people.</div>'}</form>`;
+    h += `<form class="card" data-f="cpadd" novalidate><b>Add a player</b><div class="m mt4">Only organizers can add players, create games and enter results.</div>${fr.length ? `<label class="l" for="cpp">Friend</label><select id="cpp"><option value="">Choose</option>${fr.map(id => `<option value="${esc(id)}">${esc(nm(id))}</option>`).join('')}</select><div id="cpmsg" class="msg" role="alert"></div><button type="submit" class="big p">Add player</button>` : '<div class="m mt8">All your friends are already in. Add more friends in your profile to invite more people.</div>'}</form>`;
   }
-  h += `<div class="card"><b>Players</b>${org ? '' : '<div class="m mt4">Only the organizer can add players.</div>'}${cp.players.map(id => `<div class="row sp prow"><span>${esc(nm(id))}</span><span class="m">Level ${esc(lv(id))}</span></div>`).join('')}</div>`;
+  h += `<div class="card"><b>Players</b>${org ? '' : '<div class="m mt4">Only organizers can add players, create games and enter results.</div>'}${cp.players.map(id => { const isO = id === c.organizer_id || cp.roles[id] === 'organizer'; return `<div class="row sp prow"><span>${esc(nm(id))}${isO ? ' <span class="tag">Organizer</span>' : ''}</span><span class="row"><span class="m">Level ${esc(lv(id))}</span>${creator && id !== c.organizer_id ? `<button class="b" data-a="corg" data-id="${esc(id)}" data-on="${isO ? '0' : '1'}">${isO ? 'Remove organizer' : 'Make organizer'}</button>` : ''}</span></div>`; }).join('')}</div>`;
   return h;
 }
 
@@ -1164,6 +1165,12 @@ const actions = {
   tab: d => tab(d.t),
   alopen: () => { S.alOpen = true; loadNotes(); },
   alclose: () => { S.alOpen = false; render(); },
+  corg: async d => {
+    const c = S.comp && S.comp.c; if (!c || !isUuid(d.id)) return;
+    busy(true); const { error } = await sb.rpc('set_competition_organizer', { p_cid: c.id, p_user: d.id, p_on: d.on === '1' }); busy(false);
+    if (error) { S.err = rpcErr(error); return render(); }
+    S.flash = d.on === '1' ? 'Organizer added.' : 'Organizer removed.'; await loadComp(c.id);
+  },
   cflt: d => { if (d.v === 'all' || d.v === 'mine') { S.cflt = d.v; render(); } },
   cmatch: d => { if (!isUuid(d.id) || !S.comp) return; S.tab = 'cmatch'; S.cmid = d.id; S.err = null; S.flash = null; render(); window.scrollTo(0, 0); },
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },

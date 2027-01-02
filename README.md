@@ -51,7 +51,7 @@ Padel app: schedule games, find players at your level. Static site (GitHub Pages
 - The questions are native `<details>` elements, so they work without extra scripts (the CSP allows no inline scripts).
 
 ## Competitions and games
-- Every signed-in user can read every competition (league, tournament, mix, free). Only the organizer can add players (`add_competition_player`), add matches and enter results.
+- Every signed-in user can read every competition (league, tournament, mix, free). Only organizers can add players (`add_competition_player`), add matches, enter results and link games to it. Organizers are the creator plus any player the creator promotes (`competition_players.role = 'organizer'`, `set_competition_organizer`); only the creator can promote or demote and delete the competition. Checks use `is_comp_organizer()`.
 - Matches inside a competition open a details page (`cmatchTab`); its Event row links back to the competition.
-- A normal game can optionally belong to a competition (`matches.competition_id`, set with `set_match_competition`, creator only). Its Event row then links to the competition, and the competition page lists it under "Games played in PLAYSELF". A game tagged League or Tournament with no link is a competition that is not in the app yet (plain text event name).
+- A normal game can optionally belong to a competition (`matches.competition_id`, set with `set_match_competition`: the game's creator, who must also be an organizer of that competition). Its Event row then links to the competition, and the competition page lists it under "Games played in PLAYSELF". A game tagged League or Tournament with no link is a competition that is not in the app yet (plain text event name).
 - League points are individual: both players of the winning pair get 3 points; equal points share a position.
