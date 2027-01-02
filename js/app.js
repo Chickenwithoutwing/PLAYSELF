@@ -782,7 +782,7 @@ function ytCard(v) {
   return `<button class="vc ytc wide" data-a="ytplay" data-v="${esc(v.video_id)}"><div class="tl">${ico('play')}</div><b>${esc(v.title)}</b><span class="m">${meta}</span></button>`;
 }
 function mediaTab() {
-  let h = hdr('<span class="t">Media</span>', '') + `<div class="m">Swipe sideways. Tap a video to play it here. Nothing from YouTube loads until you do.</div>`;
+  let h = hdr('<span class="t">Media</span>', '');
   const list = S.yt, ok = (list || []).filter(v => v.embeddable), off = (list || []).filter(v => !v.embeddable), cur = S.ytCur && ok.find(v => v.video_id === S.ytCur);
   const reels = ok.filter(v => v.is_short), vids = ok.filter(v => !v.is_short), ytUrl = v => (v.is_short ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + encodeURIComponent(v.video_id);
   if (cur) h += `<div class="card mt12"><b>${esc(cur.title)}</b><div class="ytwrap${cur.is_short ? ' sh' : ''} mt8"><iframe src="https://www.youtube-nocookie.com/embed/${esc(cur.video_id)}?rel=0&amp;modestbranding=1&amp;playsinline=1" title="${esc(cur.title)}" allow="fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe></div>
