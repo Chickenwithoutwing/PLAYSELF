@@ -189,6 +189,7 @@ button.pbd[aria-pressed="true"]{border-color:var(--text-accent);border-width:2px
 
 .court.dn{background:var(--surface-1);border-color:var(--border-strong)}.court.dn .team+.team{border-left-color:var(--border-strong)}.court.dn .pcell{background:var(--surface-2)}.court.dn .team.win .pcell{background:color-mix(in srgb,var(--gold) 60%,var(--surface-2))}
 
-:root{--gold:#fbe7a6}@media (prefers-color-scheme:dark){:root{--gold:#8a7533}}
+:root{--gold:#fbe7a6}@media (prefers-color-scheme:dark){:root{--gold:#6f5f2a}}
 .srow.win .av,.team.win .av{background:#fff;color:#1e3a8a}.srow.win .wl{color:var(--text-primary)}
 .alrow{flex-wrap:nowrap;align-items:center}.alrow select{flex:1;min-width:0;margin-top:0}.alrow .b{flex:none;white-space:nowrap}
+.court .tl{color:var(--text-primary)}
