@@ -158,10 +158,10 @@ const views = {
   home: () => {
     const p = S.profile, t = S.tab;
     const body = t === 'games' ? gamesTab() : t === 'open' ? openTab() : t === 'alerts' ? alertsTab() : t === 'chats' ? chatsTab() : t === 'profile' ? profileTab() : t === 'player' ? playerTab() : t === 'new' ? newTab() : t === 'game' ? gameTab()
-      : t === 'compete' ? compListTab() : t === 'compnew' ? compNewTab() : t === 'comp' ? compView() : t === 'admin' ? adminTab() : t === 'media' ? mediaTab() : t === 'faq' ? faqTab() : homeTab();
+      : t === 'compete' ? compListTab() : t === 'compnew' ? compNewTab() : t === 'comp' ? compView() : t === 'cmatch' ? cmatchTab() : t === 'admin' ? adminTab() : t === 'media' ? mediaTab() : t === 'faq' ? faqTab() : homeTab();
     const tabs = [['media', 'Media', 'play'], ['home', 'Home', 'home'], ['games', 'Calendar', 'cal']];
     const fromHome = S.from === 'home';
-    const active = t === 'media' ? 'media' : t === 'game' ? (fromHome ? 'home' : 'games') : t === 'new' ? 'games' : t === 'player' ? (S.prevTab === 'profile' || S.prevTab === 'home' ? 'home' : 'games') : ['games', 'open', 'compete', 'compnew', 'comp'].includes(t) ? 'games' : 'home';
+    const active = t === 'media' ? 'media' : t === 'game' ? (fromHome ? 'home' : 'games') : t === 'new' ? 'games' : t === 'player' ? (S.prevTab === 'profile' || S.prevTab === 'home' ? 'home' : 'games') : ['games', 'open', 'compete', 'compnew', 'comp', 'cmatch'].includes(t) ? 'games' : 'home';
     return `<div class="shell"><div class="pad-s">
       ${S.flash ? `<div class="card ok-card" role="status">${esc(S.flash)}</div>` : ''}
       ${body}</div>
@@ -218,7 +218,7 @@ const RPC_MSG = {
   'result already recorded': 'The result of this game is already recorded.', 'sets are level': 'The sets cannot be level. One team must win more sets.',
   'invalid set': 'Check the set scores: 0 to 7, and a set cannot be tied.', 'invalid sets': 'Enter between 1 and 3 sets.',
   'not enough players': 'At least two players are needed to record a result.', 'only players can propose': 'Only players of this game can do this.',
-  'cannot report': 'You cannot report this message.',
+  'cannot report': 'You cannot report this message.', 'only the organizer': 'Only the organizer can do this.', 'already in': 'This player is already in.', 'player not found': 'Player not found.', 'too many players': 'This competition is full.',
   'you can only invite friends': 'You can only invite your friends.', 'this player has not set a level yet': 'This player has not set a level yet.',
   'you cannot invite this player': 'You cannot invite this player.', 'only players can invite': 'Only players of this game can invite.',
   'no invitation': 'This invitation is no longer available.', 'you blocked this player': 'You blocked this player. Unblock them first.',
@@ -784,7 +784,7 @@ const FAQ = [
   ]],
   ['Friends and community', [
     ['How do I add friends?', '<p>Open a player’s profile (tap their picture) and tap <b>Add friend</b>. When they accept, you are friends. Your requests and friends are in your <b>Profile</b>, under the friends icon.</p>'],
-    ['What are leagues and tournaments?', '<p>In <b>Calendar</b>, tap the <b>trophy</b>. There you can follow a league or tournament or create your own. The person who organises it enters the results. Winners get a trophy in their profile.</p>'],
+    ['What are leagues and tournaments?', '<p>In <b>Calendar</b>, tap the <b>trophy</b>. There you can see every league, tournament and mixed event, also the ones organised by other people, or create your own. Tap a match to see its details, and tap the event name there to go back to the competition. Only the organiser can add players and enter the results. Winners get a trophy in their profile.</p>'],
     ['What can I see in my profile?', '<p>Your level, games played, trophies, friends, your progress chart and how reliable you are. Tap the <b>pencil</b> to change your details.</p>']
   ]],
   ['Reminders and safety', [
@@ -949,8 +949,10 @@ function standings(cp) {
 function compListTab() {
   let h = bk('games') + `<div class="row sp mt8"><div class="t">Competitions</div><button class="b" data-a="tab" data-t="compnew">New competition</button></div>${errEl()}`;
   if (!S.comps) return h + '<p class="m center pad-s">Loading…</p>';
-  return h + (S.comps.map(c => `<div class="card click" role="button" tabindex="0" data-a="comp" data-id="${esc(c.id)}"><div class="row sp"><b>${esc(c.name)}</b><span class="tag">${esc(CK[c.kind] || c.kind)}</span></div>
-    <div class="m mt4">${c.organizer_id === S.uid ? 'You organize this' : 'Organized by ' + esc(nm(c.organizer_id))} · ${(c.competition_players || []).length} players</div></div>`).join('') || '<div class="card m">No competitions yet. Create one with your friends.</div>');
+  const f = S.cflt || 'all', mineC = c => c.organizer_id === S.uid || (c.competition_players || []).some(p => p.user_id === S.uid);
+  h += `<div class="row w mt8"><button class="b chip" data-a="cflt" data-v="all" aria-pressed="${f === 'all'}">All competitions</button><button class="b chip" data-a="cflt" data-v="mine" aria-pressed="${f === 'mine'}">Mine</button></div>`;
+  return h + (S.comps.filter(c => f === 'all' || mineC(c)).map(c => `<div class="card click" role="button" tabindex="0" data-a="comp" data-id="${esc(c.id)}"><div class="row sp"><b>${esc(c.name)}</b><span class="tag">${esc(CK[c.kind] || c.kind)}</span></div>
+    <div class="m mt4">${c.organizer_id === S.uid ? 'You organize this' : 'Organized by ' + esc(nm(c.organizer_id))} · ${(c.competition_players || []).length} players</div></div>`).join('') || '<div class="card m mt12">No competitions to show. Create one with your friends.</div>');
 }
 function compNewTab() {
   const fr = S.soc ? S.soc.friends : null;
@@ -961,6 +963,25 @@ function compNewTab() {
     <div class="card"><b>Players</b><div class="m mt4">You are in automatically. Choose at least 3 friends.</div>
     ${fr === null ? '<p class="m">Loading…</p>' : fr.length ? fr.map(id => `<label class="row prow"><input type="checkbox" class="chk cf" id="cf-${esc(id)}" data-id="${esc(id)}"><span class="av">${esc(ini(id))}</span><span class="grow"><b>${esc(nm(id))}</b><span class="m block">Level ${esc(lv(id))}</span></span></label>`).join('') : '<div class="m mt8">You have no friends yet. Add friends in the Profile tab first.</div>'}</div>
     ${msgEl()}<button type="submit" class="big p">Create competition</button></form>`;
+}
+function cmatchTab() {
+  const cp = S.comp, m = cp && cp.matches.find(x => x.id === S.cmid);
+  if (!cp || !m) return bk('compete') + (errEl() || '<p class="m center pad-s">Loading…</p>');
+  const c = cp.c, back = `<button class="b" data-a="comp" data-id="${esc(c.id)}">← Back</button>`;
+  const sets = m.sets || [], a = wonSets(sets), win = !sets.length ? 0 : a > sets.length - a ? 1 : 2;
+  const ids = (m.team_a || []).concat(m.team_b || []), lvls = ids.filter(id => !gone(id)).map(id => S.pf[id] && S.pf[id].level).filter(x => x !== null && x !== undefined).map(Number);
+  const cell = id => `<div class="cell pcell"><span class="av${gone(id) ? ' o' : ''}" title="${esc(nm(id))}">${esc(ini(id))}</span>${gone(id) ? `<b class="nm">${esc(nm(id))}</b>` : `<span class="lvc">${esc(lv(id))}</span>`}</div>`;
+  const team = (ids, t, label) => `<div class="team${win === t ? ' win' : ''}"><div class="m tl">${label}${win === t ? ' · Winner' : ''}</div>${(ids || []).map(cell).join('')}</div>`;
+  const row = (t, team) => `<div class="srow${win === t + 1 ? ' win' : ''}"><div class="sav">${(team || []).map(id => `<span class="av">${esc(ini(id))}</span>`).join('')}${win === t + 1 ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<span class="sc2${x[t] > x[1 - t] ? ' sb' : ''}">${esc(x[t])}</span>`).join('')}</div>`;
+  const drow = (k, v) => `<div class="dr"><dt>${k}</dt><dd>${v}</dd></div>`;
+  return `<div class="hrow mt12"><div class="row">${back}</div></div><div class="t mt8">Game details</div>${errEl()}
+    <div class="card"><b>Details</b><div class="dgrid"><dl class="drows">
+      ${drow('Event', `<button class="lk" data-a="comp" data-id="${esc(c.id)}">${esc(CK[c.kind] || c.kind)} · ${esc(c.name)}</button>`)}${drow('Round', esc(m.round_name || 'Match'))}${drow('Organizer', esc(nm(c.organizer_id)))}
+    </dl><div class="dlvl"><span class="m">Level</span><div class="biglv">${lvls.length ? (lvls.reduce((x, y) => x + y, 0) / lvls.length).toFixed(2) : '–'}</div>${lvls.length ? `<span class="m">average</span><span class="m">${Math.min(...lvls).toFixed(2)} – ${Math.max(...lvls).toFixed(2)}</span>` : ''}</div></div>
+    <div class="row w mt8"><span class="tag">${esc(CK[c.kind] || c.kind)}</span></div></div>
+    <div class="card"><b>Scoreboard</b><div class="m mt4">Each level is the player’s current level.</div>
+    <div class="court${win ? ' dn' : ''}">${team(m.team_a, 1, 'Team A')}${team(m.team_b, 2, 'Team B')}</div>
+    ${sets.length ? `<div class="scorehd m">Score</div>${row(0, m.team_a)}${row(1, m.team_b)}<div class="m center mt8">Team ${win === 1 ? 'A' : 'B'} won.</div>` : '<div class="m center mt12">No result yet.</div>'}</div>`;
 }
 function compView() {
   const back = `<button class="b" data-a="tab" data-t="compete">← Back</button>`, cp = S.comp;
@@ -977,7 +998,7 @@ function compView() {
       else ctl = `<div class="row mt8"><button class="b" data-a="cedit" data-id="${esc(m.id)}">${m.sets ? 'Change result' : 'Add result'}</button><button class="b" data-a="cmdel" data-id="${esc(m.id)}">Remove</button></div>`;
     }
     const sets = m.sets || [], row = (t, team, win) => `<div class="fr n${sets.length}${win ? ' win' : ''}"><div class="frp">${(team || []).map(id => `<span class="av" title="${esc(nm(id))}">${esc(ini(id))}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t] > x[1 - t] ? ' fw' : ''}">${esc(x[t])}</div>`).join('')}</div>`;
-    return `<div class="card cmc"><div class="ftbl">${row(0, m.team_a, wa)}${row(1, m.team_b, wb)}</div><div class="m mt8">${esc(teamTxt(m.team_a))} vs ${esc(teamTxt(m.team_b))}${m.sets ? '' : ' · No result yet.'}</div>${ctl}</div>`;
+    return `<div class="card cmc"><div class="cmopen" data-a="cmatch" data-id="${esc(m.id)}" role="button" tabindex="0"><div class="ftbl">${row(0, m.team_a, wa)}${row(1, m.team_b, wb)}</div><div class="m mt8">${esc(teamTxt(m.team_a))} vs ${esc(teamTxt(m.team_b))}${m.sets ? '' : ' · No result yet.'}</div></div>${ctl}</div>`;
   };
   let h = `<div class="mt12">${back}</div>${errEl()}<div class="card"><div class="row sp"><div class="t">${esc(c.name)}</div><span class="tag">${esc(CK[c.kind] || c.kind)}</span></div>
     <div class="m mt4">${org ? 'You organize this competition.' : 'Organized by ' + esc(nm(c.organizer_id)) + '.'} ${cp.players.length} players.</div><div class="m mt4">${esc(CDESC[c.kind] || '')}</div></div>`;
@@ -1003,7 +1024,11 @@ function compView() {
       <div id="camsg" class="msg" role="alert"></div><button type="submit" class="big p">Add match</button></form>`;
     h += S.cdel ? `<div class="card"><div class="m">Delete this competition and all its matches?</div><div class="row mt8"><button class="b" data-a="cdelyes">Yes, delete</button><button class="b" data-a="cdelno">No</button></div></div>` : `<button class="big mt12" data-a="cdelask">Delete competition</button>`;
   }
-  h += `<div class="card"><b>Players</b>${cp.players.map(id => `<div class="row sp prow"><span>${esc(nm(id))}</span><span class="m">Level ${esc(lv(id))}</span></div>`).join('')}</div>`;
+  if (org) {
+    const fr = ((S.soc && S.soc.friends) || []).filter(id => !cp.players.includes(id));
+    h += `<form class="card" data-f="cpadd" novalidate><b>Add a player</b><div class="m mt4">Only you, as the organizer, can add players.</div>${fr.length ? `<label class="l" for="cpp">Friend</label><select id="cpp"><option value="">Choose</option>${fr.map(id => `<option value="${esc(id)}">${esc(nm(id))}</option>`).join('')}</select><div id="cpmsg" class="msg" role="alert"></div><button type="submit" class="big p">Add player</button>` : '<div class="m mt8">All your friends are already in. Add more friends in your profile to invite more people.</div>'}</form>`;
+  }
+  h += `<div class="card"><b>Players</b>${org ? '' : '<div class="m mt4">Only the organizer can add players.</div>'}${cp.players.map(id => `<div class="row sp prow"><span>${esc(nm(id))}</span><span class="m">Level ${esc(lv(id))}</span></div>`).join('')}</div>`;
   return h;
 }
 
@@ -1127,6 +1152,8 @@ const actions = {
   tab: d => tab(d.t),
   alopen: () => { S.alOpen = true; loadNotes(); },
   alclose: () => { S.alOpen = false; render(); },
+  cflt: d => { if (d.v === 'all' || d.v === 'mine') { S.cflt = d.v; render(); } },
+  cmatch: d => { if (!isUuid(d.id) || !S.comp) return; S.tab = 'cmatch'; S.cmid = d.id; S.err = null; S.flash = null; render(); window.scrollTo(0, 0); },
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
   gmore: async () => { S.gshow = (S.gshow || 10) + 10; const st = S.stats; if (st) await loadIds(st.hist.slice(0, S.gshow).flatMap(g => g.ps.map(p => p.user_id))); render(); },
   game: d => { stopChat(); S.guesting = false; S.tab = 'game'; S.from = d.from === 'open' ? 'open' : d.from === 'home' ? 'home' : d.from === 'profile' ? 'profile' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.pend = []; render(); loadOne(d.id); },
@@ -1235,7 +1262,7 @@ const actions = {
   crange: d => { if (RANGES.some(x => x[0] === d.v)) { S.crange = d.v; render(); } },
   ppanel: d => { if (['edit', 'friends', 'fb', 'trophies'].includes(d.v)) { S.pp = S.pp === d.v ? null : d.v; render(); } },
   prole: d => { if (['all', 'coach', 'org'].includes(d.v)) { S.prole = d.v; S.sr = null; render(); } },
-  comp: d => { if (!isUuid(d.id)) return; stopChat(); S.tab = 'comp'; S.comp = null; S.compEdit = null; S.cmDel = null; S.cdel = false; S.err = null; S.flash = null; render(); loadComp(d.id); },
+  comp: d => { if (!isUuid(d.id)) return; stopChat(); S.tab = 'comp'; S.comp = null; S.compEdit = null; S.cmDel = null; S.cdel = false; S.err = null; S.flash = null; render(); loadComp(d.id); if (!S.soc) loadSocial(); },
   cedit: d => { S.compEdit = d.id; S.cmDel = null; render(); },
   ceditno: () => { S.compEdit = null; render(); },
   cmdel: d => { S.cmDel = d.id; S.compEdit = null; render(); },
@@ -1437,6 +1464,13 @@ const forms = {
     busy(true); const { error } = await sb.rpc('add_competition_match', { cid: c.id, p_stage: STAGE[c.kind], p_round: round, a, b }); busy(false);
     if (error) { e.textContent = rpcErr(error); return; }
     S.flash = 'Match added.'; await loadComp(c.id);
+  },
+  cpadd: async () => {
+    const e = document.getElementById('cpmsg'), c = S.comp && S.comp.c, id = val('cpp'); if (!c || !e) return;
+    if (!isUuid(id)) { e.textContent = 'Choose a friend.'; return; }
+    busy(true); const { error } = await sb.rpc('add_competition_player', { p_cid: c.id, p_user: id }); busy(false);
+    if (error) { e.textContent = rpcErr(error); return; }
+    S.flash = 'Player added.'; await loadComp(c.id);
   },
   cscore: async () => {
     const sets = [];
