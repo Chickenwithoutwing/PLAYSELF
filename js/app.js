@@ -916,7 +916,7 @@ function mediaTab() {
 
 /* ---------- competitions ---------- */
 const CK = { league: 'League', tournament: 'Tournament', mix: 'Mix', free: 'Free' };
-const CDESC = { league: 'Everyone plays over several rounds and a table ranks the players.', tournament: 'Knockout rounds. Teams go through until the final.', mix: 'Partners change every round. A table ranks each player.', free: 'Add matches whenever you like and keep a table.' };
+const CDESC = { league: 'Played in pairs over several rounds, and the partners change. Each player has an individual score: both players of the winning pair get the points.', tournament: 'Knockout rounds. Teams go through until the final.', mix: 'Partners change every round. A table ranks each player.', free: 'Add matches whenever you like and keep a table.' };
 const STAGE = { league: 'round', tournament: 'knockout', mix: 'round', free: 'free' };
 const KO = ['Round of 16', 'Quarterfinal', 'Semifinal', 'Final'];
 async function loadComps() {
@@ -944,7 +944,7 @@ function standings(cp) {
     const upd = (ids, won, sf, sa, gf, gg) => (ids || []).forEach(id => { const r = T[id]; if (!r) return; r.p++; if (won) r.w++; else r.l++; r.sf += sf; r.sa += sa; r.gf += gf; r.ga += gg; });
     upd(m.team_a, a > b, a, b, ga, gb); upd(m.team_b, b > a, b, a, gb, ga);
   });
-  return Object.values(T).map(r => Object.assign(r, { pts: r.w * 3 })).sort((x, y) => y.pts - x.pts || (y.sf - y.sa) - (x.sf - x.sa) || (y.gf - y.ga) - (x.gf - x.ga) || nm(x.id).localeCompare(nm(y.id)));
+  return Object.values(T).map(r => Object.assign(r, { pts: r.w * 3 })).sort((x, y) => y.pts - x.pts || nm(x.id).localeCompare(nm(y.id))).map((r, i, a) => Object.assign(r, { pos: i > 0 && a[i - 1].pts === r.pts ? a[i - 1].pos : i + 1 }));
 }
 function compListTab() {
   let h = bk('games') + `<div class="row sp mt8"><div class="t">Competitions</div><button class="b" data-a="tab" data-t="compnew">New competition</button></div>${errEl()}`;
@@ -988,8 +988,8 @@ function compView() {
     h += rounds.length ? rounds.map(r => `<div class="m mt14">${esc(r || 'Matches')}</div>` + cp.matches.filter(m => m.round_name === r).map(mrow).join('')).join('') : '<div class="card m">No matches yet.</div>';
   } else {
     const st = standings(cp);
-    h += `<div class="card"><b>Table</b><div class="m mt4">3 points for a win.</div><div class="tbl mt8"><div class="tr th"><span>#</span><span class="nmc">Player</span><span>P</span><span>W</span><span>L</span><span>Sets</span><span>Pts</span></div>
-      ${st.map((r, i) => `<div class="tr"><span>${i + 1}</span><span class="nmc">${esc(nm(r.id))}</span><span>${r.p}</span><span>${r.w}</span><span>${r.l}</span><span>${r.sf}–${r.sa}</span><b>${r.pts}</b></div>`).join('')}</div></div>`;
+    h += `<div class="card"><b>Table</b><div class="m mt4">Matches are played in pairs, but points are individual: each player of the winning pair gets 3 points. Players with the same points share the same position.</div><div class="tbl mt8"><div class="tr th"><span>#</span><span class="nmc">Player</span><span>P</span><span>W</span><span>L</span><span>Pts</span></div>
+      ${st.map((r, i) => `<div class="tr"><span>${r.pos}</span><span class="nmc">${esc(nm(r.id))}</span><span>${r.p}</span><span>${r.w}</span><span>${r.l}</span><b>${r.pts}</b></div>`).join('')}</div></div>`;
     const rounds = [...new Set(cp.matches.map(m => m.round_name))];
     h += rounds.length ? rounds.map(r => `<div class="m mt14">${esc(r || 'Matches')}</div>` + cp.matches.filter(m => m.round_name === r).map(mrow).join('')).join('') : '<div class="card m">No matches yet.</div>';
   }

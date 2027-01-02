@@ -214,3 +214,5 @@ button.pbd[aria-pressed="true"]{border-color:var(--text-accent);border-width:2px
 .hcard .wl{color:var(--text-primary)}
 
 .fr.n0{grid-template-columns:1fr}.cmc .ftbl{margin-top:0}
+
+.tr{grid-template-columns:28px 1fr 28px 28px 28px 40px}
