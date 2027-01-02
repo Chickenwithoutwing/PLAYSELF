@@ -31,6 +31,7 @@ const ICONS = {
   pencil: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
   userplus: 'M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 8v6M16 11h6',
   logout: 'M9 21H5V3h4M16 17l5-5-5-5M21 12H9',
+  think: 'M6.5 15a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 16.8 6.6 4.5 4.5 0 0 1 17.5 15H6.5zM8 19.2a.6.6 0 1 0 0 .01M5 22a.3.3 0 1 0 0 .01',
   chat: 'M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z',
   plus: 'M12 5v14M5 12h14',
   search: 'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3',
@@ -498,10 +499,10 @@ function profileTab() {
   const pb = (v, icon, label) => `<button class="ib${pn === v ? ' ink' : ''}" data-a="ppanel" data-v="${v}" aria-label="${label}" title="${label}" aria-pressed="${pn === v}">${ico(icon)}</button>`;
   const bd = (n, l, v) => v ? `<button class="pbd" data-a="ppanel" data-v="${v}" aria-pressed="${pn === v}"><b>${n}</b><span>${l}</span></button>` : `<div class="pbd"><b>${n}</b><span>${l}</span></div>`;
   const cv = S.coach && S.coach.verified, det = (l, v) => `<div><div class="m">${l}</div><b>${v ? esc(v) : '—'}</b></div>`;
-  let h = hdr(`<button class="b" data-a="tab" data-t="home">← Back</button><span class="t">Profile</span>`, pb('edit', 'pencil', 'Edit profile') + pb('friends', 'userplus', 'Friends and find players') + pb('fb', 'chat', 'Feedback or contact the PLAYSELF team') + `<button class="ib" data-a="logout" aria-label="Log out" title="Log out">${ico('logout')}</button>`) + errEl();
+  let h = hdr(`<button class="b" data-a="tab" data-t="home">← Back</button><span class="t">Profile</span>`, pb('friends', 'userplus', 'Friends and find players') + pb('fb', 'think', 'Feedback or contact the PLAYSELF team')) + errEl();
   const hero = `<div class="phero"><div class="pg1">${bd(st ? st.played : '…', 'Games')}</div><div class="pg3">${bd(nt, 'Trophies', 'trophies')}</div><div class="pg2"><span class="av pav">${esc(initialsOf(p))}</span></div><div class="pg4">${bd(Number(p.level).toFixed(2), 'Level')}</div><div class="pg6">${bd(nf, 'Friends', 'friends')}</div></div>`;
   const info = `<div class="center mt12"><div class="t">${esc(p.first_name)} ${esc(p.last_name)}</div><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)} · ${lbl(Number(p.level))}</div>${p.bio ? `<div class="mt8">${esc(p.bio)}</div>` : ''}${cv || S.isAdmin ? `<div class="row c w mt8">${cv ? '<span class="tag">Coach · Verified</span>' : ''}</div>` : ''}</div>
-    <div class="card mt12"><b>Details</b><div class="m mt4">Visible to everyone</div><div class="two mt8">${det('Dominant hand', p.hand ? (p.hand === 'left' ? 'Left' : 'Right') : '')}${det('Preferred side', p.side ? { left: 'Left', right: 'Right', no_preference: 'Either' }[p.side] : '')}${det('Age', p.age ? String(p.age) : '')}${det('Nationality', p.nationality)}</div>${p.club ? `<div class="m mt8">Club you represent</div><b>${esc(p.club)}</b>` : ''}</div>`;
+    <div class="card mt12"><div class="row sp"><div><b>Details</b><div class="m mt4">Visible to everyone</div></div>${pb('edit', 'pencil', 'Edit profile')}</div><div class="two mt8">${det('Dominant hand', p.hand ? (p.hand === 'left' ? 'Left' : 'Right') : '')}${det('Preferred side', p.side ? { left: 'Left', right: 'Right', no_preference: 'Either' }[p.side] : '')}${det('Age', p.age ? String(p.age) : '')}${det('Nationality', p.nationality)}</div>${p.club ? `<div class="m mt8">Club you represent</div><b>${esc(p.club)}</b>` : ''}</div>`;
   const pct = st && st.played ? Math.round(st.won / st.played * 100) : 0, l10 = st ? st.last : [], w10 = l10.filter(Boolean).length;
   const rel = `<div class="card"><b>Reliability</b><div class="row sp mt8"><div class="grow"><div class="row pst"><div><span class="m">Total games</span><b>${st ? st.played : '…'}</b></div><div><span class="m">Total won</span><b>${st ? st.won : '…'}</b></div></div><div class="row pst mt12"><div><span class="m">Last 10 games</span><b>${l10.length}</b></div><div><span class="m">Won in those</span><b>${w10}</b></div></div></div><svg class="ring" viewBox="0 0 64 64" role="img" aria-label="Win rate ${pct} percent"><circle class="rg0" cx="32" cy="32" r="26"/><circle class="rg1" cx="32" cy="32" r="26" stroke-dasharray="${(pct * 1.634).toFixed(1)} 163.4" transform="rotate(-90 32 32)"/><text class="rgt" x="32" y="37" text-anchor="middle">${pct}%</text></svg></div></div>`;
   const top = h; h = `<div class="card"><b>Friends</b>`;
@@ -529,7 +530,7 @@ function profileTab() {
     <div id="pamsg" class="msg" role="alert"></div></div>
     <form class="card" data-f="chpw" novalidate><b>Change password</b>${inp('cpw0', 'Current password', 'password', 'autocomplete="current-password" maxlength="128"')}${inp('cpw1', 'New password (8 characters or more)', 'password', 'autocomplete="new-password" maxlength="128"')}${inp('cpw2', 'Repeat the new password', 'password', 'autocomplete="new-password" maxlength="128"')}<div id="pwmsg" class="msg" role="alert"></div><button type="submit" class="b mt8">Change password</button></form>`;
   const ed = h;
-  return top + (pn === 'edit' ? ed : pn === 'friends' ? fr : pn === 'fb' ? helpHtml() : pn === 'trophies' ? (nt ? trophyHtml(S.troph) : '<div class="card"><b>Trophies</b><div class="m mt8">No trophies yet.</div></div>') : '') + hero + info + chartHtml() + rel;
+  return top + (pn === 'edit' ? ed : pn === 'friends' ? fr : pn === 'fb' ? helpHtml() : pn === 'trophies' ? (nt ? trophyHtml(S.troph) : '<div class="card"><b>Trophies</b><div class="m mt8">No trophies yet.</div></div>') : '') + hero + info + chartHtml() + rel + `<button class="big mt12" data-a="logout">${ico('logout')} Log out</button>`;
 }
 function playerTab() {
   const id = S.pv, d = S.pvd, back = `<button class="b" data-a="tab" data-t="${['games', 'open', 'profile', 'home'].includes(S.prevTab) ? S.prevTab : 'games'}">← Back</button>`;
