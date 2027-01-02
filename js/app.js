@@ -28,6 +28,7 @@ const S = { view: 'loading', profile: null, uid: null, ans: {}, step: 'q', note:
 
 const ICONS = {
   play: 'M8 5v14l11-7z',
+  thumb: 'M7 10v11M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9z',
   help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.2 9a3 3 0 1 1 4.6 2.5c-.9.6-1.8 1.2-1.8 2.5M12 17.2a.3.3 0 1 0 0 .01',
   share: 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
   pencil: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
@@ -751,7 +752,7 @@ function feedHtml() {
     const row = t => { const win = w === t, ps = members(g).filter(p => p.team === t); return `<div class="fr n${sets.length}${win ? ' win' : ''}"><div class="frp">${ps.map(p => `<span class="av">${esc(ini(p.user_id))}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`; };
     return `<article class="card click" data-a="game" data-id="${esc(g.id)}" data-from="home" role="button" tabindex="0"><div class="row sp"><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))} · ${esc(g.location)}</div><span class="tag">${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></div>
       <div class="ftbl">${row(1)}${row(2)}</div>${dl !== undefined ? `<div class="m mt8 ${Number(dl) >= 0 ? 'up' : 'down'}">Your level ${Number(dl) >= 0 ? '+' : ''}${Number(dl).toFixed(3)}</div>` : ''}
-      <div class="mt8"><button class="b" data-a="like" data-id="${esc(g.id)}" aria-pressed="${liked}">${liked ? 'Liked' : 'Like'}${likes ? ' · ' + likes : ''}</button></div></article>`;
+      <div class="mt8"><button class="b likeb${liked ? ' on' : ''}" data-a="like" data-id="${esc(g.id)}" aria-pressed="${liked}" aria-label="${liked ? 'Remove your like' : 'Like this game'}" title="${liked ? 'Remove your like' : 'Like this game'}">${ico('thumb')}${likes ? '<span>' + likes + '</span>' : ''}</button></div></article>`;
   }).join('');
 }
 async function loadChats() {
