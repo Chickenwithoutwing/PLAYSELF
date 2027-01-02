@@ -280,13 +280,15 @@ async function loadOne(id, quiet) {
   if (r.error || !r.data) { S.cur = null; S.err = 'This game is not available.'; return render(); }
   const g = r.data; await loadProfiles([g]);
   const mem = members(g).some(x => x.user_id === S.uid);
-  const [pr, rs, dl, ms, iv] = await Promise.all([
+  const [pr, rs, dl, ms, iv, pf] = await Promise.all([
     sb.from('match_proposals').select('id,type,team,proposed_by,data').eq('match_id', id).eq('status', 'pending').order('id', { ascending: false }),
     sb.from('match_results').select('sets').eq('match_id', id).maybeSingle(),
     sb.from('rating_events').select('old_level,new_level').eq('match_id', id).eq('user_id', S.uid).maybeSingle(),
     mem ? sb.from('match_messages').select('id,user_id,body,created_at').eq('match_id', id).order('created_at', { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
-    sb.from('match_invites').select('user_id,invited_by').eq('match_id', id)
+    sb.from('match_invites').select('user_id,invited_by').eq('match_id', id),
+    mem ? sb.from('match_player_prefs').select('alarm_minutes').eq('match_id', id).eq('user_id', S.uid).maybeSingle() : Promise.resolve({ data: null })
   ]);
+  S.alarm = pf && pf.data && ALARMS.some(a => a[0] === String(pf.data.alarm_minutes)) ? String(pf.data.alarm_minutes) : '0';
   S.invites = iv.error ? [] : (iv.data || []);
   await loadMedia(id);
   const allp = pr.error ? [] : (pr.data || []);
@@ -655,7 +657,7 @@ function toolsHtml(g) {
   if (g.status === 'cancelled') return '';
   const mem = isMember(g), fut = future(g), mine = g.created_by === S.uid, live = g.status === 'scheduled', n = members(g).length;
   let h = '';
-  if (mem) h += `<div class="card"><b>Notifications</b><label class="l" for="alm">Calendar alarm</label><div class="row w alrow"><select id="alm">${ALARMS.map(a => `<option value="${a[0]}"${a[0] === S.alarm ? ' selected' : ''}>${a[1]}</option>`).join('')}</select><button class="b" data-a="ics">Add to calendar</button></div></div>`;
+  if (mem) h += `<div class="card"><b>Notifications</b><label class="l" for="alm">Calendar alarm</label><div class="row w alrow"><select id="alm">${ALARMS.map(a => `<option value="${a[0]}"${a[0] === S.alarm ? ' selected' : ''}>${a[1]}</option>`).join('')}</select><button class="b" data-a="ics">Add to calendar</button></div><div id="toolmsg" class="msg" role="alert"></div></div>`;
   if (mem && fut && live) {
     h += '<div class="card"><b>Manage game</b><div class="row w mt8">';
     if (n >= 2) h += '<button class="b" data-a="swapmode">Change positions</button>';
@@ -666,7 +668,7 @@ function toolsHtml(g) {
     if (n >= 2) h += '<div class="m mt8">Other players have to approve position changes and removals.</div>';
     h += '</div>';
   }
-  return h + '<div id="toolmsg" class="msg" role="alert"></div>';
+  return h + (mem ? '' : '<div id="toolmsg" class="msg" role="alert"></div>');
 }
 function editForm(g) {
   const pad = n => String(n).padStart(2, '0'), d = new Date(g.starts_at), dv = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -718,6 +720,13 @@ function openHash() {
   if (!m || !isUuid(m[1]) || !S.uid) return;
   history.replaceState(null, '', location.pathname + location.search);
   actions.game({ id: m[1], from: 'games' });
+}
+async function saveAlarm(v, cal) {
+  const g = S.cur; if (!g || !isMember(g) || !ALARMS.some(a => a[0] === v)) return;
+  S.alarm = v;
+  const row = { match_id: g.id, user_id: S.uid, alarm_minutes: Number(v) }; if (cal) row.add_to_calendar = true;
+  const r = await sb.from('match_player_prefs').upsert(row, { onConflict: 'match_id,user_id' });
+  toolMsg(r.error ? 'Could not save the alarm.' : (cal ? 'Calendar file downloaded.' : 'Alarm saved.'));
 }
 function toolMsg(t) { const e = document.getElementById('toolmsg'); if (e) e.textContent = t; }
 
@@ -1126,7 +1135,7 @@ const actions = {
     try { await navigator.clipboard.writeText(url); S.flash = 'Link copied.'; } catch (e) { S.flash = url; }
     render();
   },
-  ics: () => { if (S.cur) { S.alarm = ALARMS.some(a => a[0] === val('alm')) ? val('alm') : '0'; downloadIcs(S.cur, S.alarm); toolMsg('Calendar file downloaded.'); } },
+  ics: () => { if (S.cur) { const v = ALARMS.some(a => a[0] === val('alm')) ? val('alm') : '0'; downloadIcs(S.cur, v); saveAlarm(v, true); } },
   swapmode: () => { S.mode = 'swap'; S.sel = null; render(); },
   rmmode: () => { S.mode = 'remove'; S.sel = null; render(); },
   modeoff: () => { S.mode = null; S.sel = null; render(); },
@@ -1546,6 +1555,7 @@ document.addEventListener('change', e => {
   if (t.matches('input[type=file][data-up]')) uploadMedia(t);
   else if (t.matches('input[type=file][data-fbup]')) uploadFb(t);
   else if (t.matches('select[data-oth]')) { S.oth = S.oth || {}; S.oth[t.id] = t.value === '__other'; render(); }
+  else if (t.id === 'alm') saveAlarm(t.value);
   else if (t.id === 'fbt' && (FBT.includes(t.value) || t.value === COACHT || t.value === DELT)) { S.fbt = t.value; render(); }
 });
 document.addEventListener('keydown', e => {
