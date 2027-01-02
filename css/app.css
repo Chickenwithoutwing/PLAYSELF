@@ -146,7 +146,7 @@ a.b{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .banner{display:block;width:100%;height:auto;border-radius:14px;margin-bottom:12px}
 .bn-bg{fill:var(--bg-accent)}.bn-floor{fill:var(--surface-2);opacity:.7}.bn-l2{stroke:var(--border-stronger);stroke-width:1.5;fill:none}.bn-l{stroke:var(--text-accent);stroke-width:2;fill:none}
 .bn-net{fill:var(--text-primary);opacity:.8}.bn-ball{fill:var(--bg-warning);stroke:var(--text-warning);stroke-width:1.5}.bn-seam{fill:none;stroke:var(--text-warning);stroke-width:1}.bn-sh{fill:var(--text-accent);opacity:.25}
-.bn-t{font-size:26px;font-weight:700;letter-spacing:.06em;fill:var(--text-accent)}.bn-s{font-size:12px;fill:var(--text-secondary)}
+.bn-t{font-size:26px;font-weight:700;letter-spacing:.06em;fill:var(--text-accent)}.bn-s{font-size:11px;fill:var(--text-secondary)}
 .need{border-color:var(--border-warning)}.warn{color:var(--text-warning);font-weight:600}
 .ftbl{margin-top:10px}
 .fr{display:grid;align-items:center;gap:4px;padding:8px 10px;border-radius:12px;margin-top:6px}
