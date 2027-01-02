@@ -438,7 +438,7 @@ function gameTab() {
     if (!all) return '<div class="cell"><span class="av o">+</span><span class="m">Open spot</span></div>';
     if (gone(all.user_id)) { const gp = S.pf[all.user_id], can = gp && gp.guest_of && mem && fut && g.status === 'scheduled' && (gp.guest_of === S.uid || g.created_by === S.uid); return `<div class="cell pcell"><span class="av o">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b>${can ? `<button class="b" data-a="rmguest" data-id="${esc(all.user_id)}" aria-label="Remove ${esc(nm(all.user_id))}">Remove</button>` : ''}</div>`; }
     if (S.mode && mem && fut && g.status === 'scheduled' && !(S.mode === 'remove' && all.user_id === S.uid)) return `<button class="cell pcell pick${S.sel === all.user_id ? ' on' : ''}" data-a="pick" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="lvc">${esc(lv(all.user_id))}</span></button>`;
-    return `<button class="cell pcell" data-a="player" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="lvc">${esc(lv(all.user_id))}</span></button>`;
+    return `<button class="cell pcell" data-a="player" data-id="${esc(all.user_id)}" title="${esc(nm(all.user_id))}" aria-label="${esc(nm(all.user_id))}, level ${esc(lv(all.user_id))}"><span class="av">${esc(ini(all.user_id))}</span><span class="lvc">${esc(lv(all.user_id))}</span></button>`;
   };
   let act = '';
   const inv = pending();
@@ -463,7 +463,7 @@ function gameTab() {
     </dl><div class="dlvl"><span class="m">Level</span><div class="biglv">${avg !== null ? avg.toFixed(2) : '–'}</div>${avg !== null ? `<span class="m">average</span><span class="m">${Math.min(...lvls).toFixed(2)} – ${Math.max(...lvls).toFixed(2)}</span>` : ''}</div></div>
     <div class="row w mt8"><span class="tag">${esc(TYPE[g.type] || g.type)}</span><span class="tag">${esc(GEN[g.gender] || g.gender)}</span><span class="tag">${g.status === 'cancelled' ? 'Cancelled' : f > 0 ? f + ' spot' + (f > 1 ? 's' : '') + ' left' : 'Full'}</span></div></div>
     <div class="card"><b>Scoreboard</b><div class="m mt4">Each level is the player’s level when the game started. Tap a picture to open the profile.</div>
-    <div class="court"><div class="team${win === 1 ? ' win' : ''}"><div class="m tl">Team 1${win === 1 ? ' · Winner' : ''}</div>${cell(1, 'left')}${cell(1, 'right')}</div><div class="team${win === 2 ? ' win' : ''}"><div class="m tl">Team 2${win === 2 ? ' · Winner' : ''}</div>${cell(2, 'left')}${cell(2, 'right')}</div></div>
+    <div class="court${win ? ' dn' : ''}"><div class="team${win === 1 ? ' win' : ''}"><div class="m tl">Team 1${win === 1 ? ' · Winner' : ''}</div>${cell(1, 'left')}${cell(1, 'right')}</div><div class="team${win === 2 ? ' win' : ''}"><div class="m tl">Team 2${win === 2 ? ' · Winner' : ''}</div>${cell(2, 'left')}${cell(2, 'right')}</div></div>
     ${scoreHtml(g)}</div>
     ${S.mode ? `<div class="card ok-card" role="status">${S.mode === 'swap' ? 'Tap two players to swap their positions.' : 'Tap the player you want to remove.'} <button class="b" data-a="modeoff">Cancel</button></div>` : ''}
     <div class="mt12">${act}</div>
