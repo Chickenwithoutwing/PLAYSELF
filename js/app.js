@@ -451,10 +451,10 @@ function gameTab() {
     <div class="court"><div class="team"><div class="m tl">Team 1</div>${cell(1, 'left')}${cell(1, 'right')}</div><div class="team"><div class="m tl">Team 2</div>${cell(2, 'left')}${cell(2, 'right')}</div></div>
     ${S.mode ? `<div class="card ok-card" role="status">${S.mode === 'swap' ? 'Tap two players to swap their positions.' : 'Tap the player you want to remove.'} <button class="b" data-a="modeoff">Cancel</button></div>` : ''}
     <div class="mt12">${act}</div>
-    ${pendHtml(g)}${S.editing ? editForm(g) : toolsHtml(g)}
+    ${pendHtml(g)}${S.editing ? editForm(g) : ""}
     ${invitedHtml(g)}
     ${g.type === 'competitive' && g.status === 'scheduled' ? '<div class="m mt12">Competitive games change levels once the result is approved by the other team.</div>' : ''}
-    ${resultHtml(g)}${mediaHtml(g)}${chatCard(g)}`;
+    ${resultHtml(g)}${mediaHtml(g)}${S.editing ? "" : toolsHtml(g)}${chatCard(g)}`;
 }
 function invitedHtml(g) {
   const l = (S.invites || []).filter(i => g.created_by === S.uid || isMember(g) || i.user_id === S.uid);
@@ -607,7 +607,7 @@ function mediaHtml(g) {
   const can = mem && started;
   const file = (kind, slot, label) => `<label class="b filebtn${S.upl ? ' dis' : ''}">${S.upl ? 'Uploading…' : label}<input class="vh" type="file" accept="${kind === 'photo' ? 'image/jpeg,image/png,image/webp' : 'video/mp4,video/quicktime,video/webm'}" data-up="${kind}"${slot ? ` data-slot="${slot}"` : ''}${S.upl ? ' disabled' : ''}></label>`;
   const tile = x => `<div class="mtile">${x.url ? `<img src="${esc(httpsUrl(x.url))}" alt="Game photo" loading="lazy">` : '<div class="m center pad-s">Photo unavailable</div>'}${x.uploaded_by === S.uid ? `<button class="b mrm" data-a="rmmedia" data-id="${x.id}" aria-label="Remove photo">Remove</button>` : ''}</div>`;
-  let h = '<div class="card"><b>Photos and videos</b>';
+  let h = '<div class="card"><b>Media</b>';
   if (mem && !started) h += '<div class="m mt4">You can add photos and videos once the game starts.</div>';
   h += '<div class="mgrid mt8">' + SLOTS.map(([k, label]) => { const x = photos.find(p => p.slot === k); return `<div><div class="m">${label}</div>${x ? tile(x) : S.pend.some(p => p.type === 'photo' && p.data && p.data.slot === k) ? '<div class="mtile empty m">Waiting for approval</div>' : can ? `<div class="mtile empty">${file('photo', k, 'Add photo')}</div>` : '<div class="mtile empty m">–</div>'}</div>`; }).join('') + '</div>';
   if (can) h += '<div class="m mt8">Every new photo or video needs approval from a player of the other team.</div>';
@@ -637,7 +637,7 @@ const ALARMS = [['0', 'No alarm'], ['15', '15 minutes before'], ['60', '1 hour b
 function toolsHtml(g) {
   if (g.status === 'cancelled') return '';
   const mem = isMember(g), fut = future(g), mine = g.created_by === S.uid, live = g.status === 'scheduled', n = members(g).length;
-  let h = `<div class="card"><b>Game tools</b><div class="row w mt8"><button class="b" data-a="copylink">Copy link</button>${mem ? '<button class="b" data-a="ics">Add to calendar</button>' : ''}</div>`;
+  let h = `<div class="card"><b>Notifications</b><div class="row w mt8"><button class="b" data-a="copylink">Copy link</button>${mem ? '<button class="b" data-a="ics">Add to calendar</button>' : ''}</div>`;
   if (mem) h += `<label class="l" for="alm">Calendar alarm</label><select id="alm">${ALARMS.map(a => `<option value="${a[0]}"${a[0] === S.alarm ? ' selected' : ''}>${a[1]}</option>`).join('')}</select>`;
   if (mem && fut && live) {
     h += '<div class="row w mt12">';
