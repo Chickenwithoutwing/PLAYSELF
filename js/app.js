@@ -352,13 +352,20 @@ function alertsPop() {
 /* result section */
 const myTeam = g => { const p = members(g).find(x => x.user_id === S.uid); return p ? p.team : null; };
 const setsTxt = s => (s || []).map(x => x[0] + '–' + x[1]).join('  ·  ');
+const winnerOf = sets => { const s = sets || [], sa = s.filter(x => x[0] > x[1]).length; return sa > s.length - sa ? 1 : 2; };
+function scoreHtml(g) {
+  if (g.status !== 'completed' || !S.result) return '';
+  const s = S.result.sets || [], w = winnerOf(s);
+  const row = t => { const ps = members(g).filter(x => x.team === t); return `<div class="srow${t === w ? ' win' : ''}"><div class="sav">${ps.map(p => `<span class="av">${esc(ini(p.user_id))}</span>`).join('')}${t === w ? '<span class="wl">Winners</span>' : ''}</div>${s.map(x => `<span class="sc2${x[t - 1] > x[2 - t] ? ' sb' : ''}">${esc(x[t - 1])}</span>`).join('')}</div>`; };
+  return `<div class="scorehd m">Score</div>${row(w)}${row(3 - w)}<div class="m center mt8">Team ${w} won.</div>
+    <div class="center">${S.delta ? `<div class="mt8">Your level: ${Number(S.delta.old_level).toFixed(2)} → <b>${Number(S.delta.new_level).toFixed(2)}</b> <span class="${S.delta.new_level >= S.delta.old_level ? 'up' : 'down'}">(${S.delta.new_level >= S.delta.old_level ? '+' : ''}${(S.delta.new_level - S.delta.old_level).toFixed(2)})</span></div>` : (g.type === 'competitive' ? '<div class="m mt8">Levels only change in competitive games with four PLAYSELF players.</div>' : '')}</div>`;
+}
 function resultHtml(g) {
   const mem = isMember(g); if (g.status === 'cancelled') return '';
   if (g.status === 'completed') {
     if (!S.result) return '';
     const s = S.result.sets || [], sa = s.filter(x => x[0] > x[1]).length, w = sa > s.length - sa ? 1 : 2;
-    return `<div class="card"><b>Result</b><div class="big-score mt8">${esc(setsTxt(s))}</div><div class="m mt4">Team ${w} won.</div>
-      ${S.delta ? `<div class="mt8">Your level: ${Number(S.delta.old_level).toFixed(2)} → <b>${Number(S.delta.new_level).toFixed(2)}</b> <span class="${S.delta.new_level >= S.delta.old_level ? 'up' : 'down'}">(${S.delta.new_level >= S.delta.old_level ? '+' : ''}${(S.delta.new_level - S.delta.old_level).toFixed(2)})</span></div>` : (g.type === 'competitive' ? '<div class="m mt8">Levels only change in competitive games with four PLAYSELF players.</div>' : '')}</div>`;
+    return '';
   }
   if (!mem) return '';
   if (new Date(g.ends_at) > new Date()) return '<div class="card m">You can add the result once the game has ended.</div>';
@@ -430,8 +437,8 @@ function gameTab() {
     const all = members(g).find(x => x.team === t && x.side === s);
     if (!all) return '<div class="cell"><span class="av o">+</span><span class="m">Open spot</span></div>';
     if (gone(all.user_id)) { const gp = S.pf[all.user_id], can = gp && gp.guest_of && mem && fut && g.status === 'scheduled' && (gp.guest_of === S.uid || g.created_by === S.uid); return `<div class="cell pcell"><span class="av o">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b>${can ? `<button class="b" data-a="rmguest" data-id="${esc(all.user_id)}" aria-label="Remove ${esc(nm(all.user_id))}">Remove</button>` : ''}</div>`; }
-    if (S.mode && mem && fut && g.status === 'scheduled' && !(S.mode === 'remove' && all.user_id === S.uid)) return `<button class="cell pcell pick${S.sel === all.user_id ? ' on' : ''}" data-a="pick" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="m">Level ${esc(lv(all.user_id))}</span></button>`;
-    return `<button class="cell pcell" data-a="player" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="m">Level ${esc(lv(all.user_id))}</span></button>`;
+    if (S.mode && mem && fut && g.status === 'scheduled' && !(S.mode === 'remove' && all.user_id === S.uid)) return `<button class="cell pcell pick${S.sel === all.user_id ? ' on' : ''}" data-a="pick" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="lvc">${esc(lv(all.user_id))}</span></button>`;
+    return `<button class="cell pcell" data-a="player" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="lvc">${esc(lv(all.user_id))}</span></button>`;
   };
   let act = '';
   const inv = pending();
@@ -443,12 +450,21 @@ function gameTab() {
   else if (mem && fut) act = S.leaving
     ? `<div class="m">Leave this game?</div><div class="row mt8"><button class="b" data-a="leave" data-id="${esc(g.id)}">Yes, leave</button><button class="b" data-a="leavecancel">Stay</button></div>`
     : `${f > 0 ? inviteHtml(g) + guestHtml(g) : ''}<button class="big" data-a="leaveask">Leave game</button>`;
-  return `<div class="mt12">${back}</div>${errEl()}
-    <div class="card"><div class="row sp"><div><b>${g.created_by === S.uid ? 'Your game' : esc(nm(g.created_by)) + '’s game'}</b><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))}</div></div><span class="tag">${f > 0 ? f + ' spot' + (f > 1 ? 's' : '') + ' left' : 'Full'}</span></div>
-    <div class="m mt4">${esc(g.location)}${g.court ? ' · ' + esc(g.court) : ''}${g.city ? ' · ' + esc(g.city) : ''}</div>
-    <div class="row w mt8"><span class="tag">${esc(TYPE[g.type] || g.type)}</span><span class="tag">${esc(EVT[g.event_type] || g.event_type)}</span><span class="tag">${esc(GEN[g.gender] || g.gender)}</span></div>
-    ${g.event_name ? `<div class="mt8">${esc(g.event_name)}</div>` : ''}${link ? `<div class="mt8"><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Event page</a></div>` : ''}</div>
-    <div class="court"><div class="team"><div class="m tl">Team 1</div>${cell(1, 'left')}${cell(1, 'right')}</div><div class="team"><div class="m tl">Team 2</div>${cell(2, 'left')}${cell(2, 'right')}</div></div>
+  const lvls = members(g).filter(p => !gone(p.user_id)).map(p => S.pf[p.user_id] && S.pf[p.user_id].level).filter(x => x !== null && x !== undefined).map(Number), avg = avgLv(g);
+  const mins = Math.round((new Date(g.ends_at) - new Date(g.starts_at)) / 60000), dur = mins > 0 ? ' (' + (mins >= 60 ? Math.floor(mins / 60) + 'h' + (mins % 60 ? String(mins % 60).padStart(2, '0') : '') : mins + ' min') + ')' : '';
+  const win = g.status === 'completed' && S.result ? winnerOf(S.result.sets) : 0;
+  const drow = (k, v) => `<div class="dr"><dt>${k}</dt><dd>${v}</dd></div>`;
+  return `<div class="hrow mt12"><div class="row">${back}</div></div><div class="t mt8">Game details</div>${errEl()}
+    <div class="card"><b>Details</b><div class="dgrid"><dl class="drows">
+      ${drow('Host', g.created_by === S.uid ? 'You' : esc(nm(g.created_by)))}${drow('Date', esc(fmtDay(g.starts_at)) + ', ' + esc(fmtTime(g.starts_at)) + '–' + esc(fmtTime(g.ends_at)) + '<span class="m dd">' + esc(dur) + '</span>')}
+      ${drow('Place', `${g.court ? esc(g.court) + ' · ' : ''}${esc(g.location)}${g.city ? ' · ' + esc(g.city) : ''}`)}
+      ${drow('Event', esc(EVT[g.event_type] || g.event_type) + (g.event_name ? ' · ' + esc(g.event_name) : ''))}
+      ${drow('Link', link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Event page</a>` : 'No link added')}
+    </dl><div class="dlvl"><span class="m">Level</span><div class="biglv">${avg !== null ? avg.toFixed(2) : '–'}</div>${avg !== null ? `<span class="m">average</span><span class="m">${Math.min(...lvls).toFixed(2)} – ${Math.max(...lvls).toFixed(2)}</span>` : ''}</div></div>
+    <div class="row w mt8"><span class="tag">${esc(TYPE[g.type] || g.type)}</span><span class="tag">${esc(GEN[g.gender] || g.gender)}</span><span class="tag">${g.status === 'cancelled' ? 'Cancelled' : f > 0 ? f + ' spot' + (f > 1 ? 's' : '') + ' left' : 'Full'}</span></div></div>
+    <div class="card"><b>Scoreboard</b><div class="m mt4">Each level is the player’s level when the game started. Tap a picture to open the profile.</div>
+    <div class="court"><div class="team${win === 1 ? ' win' : ''}"><div class="m tl">Team 1${win === 1 ? ' · Winner' : ''}</div>${cell(1, 'left')}${cell(1, 'right')}</div><div class="team${win === 2 ? ' win' : ''}"><div class="m tl">Team 2${win === 2 ? ' · Winner' : ''}</div>${cell(2, 'left')}${cell(2, 'right')}</div></div>
+    ${scoreHtml(g)}</div>
     ${S.mode ? `<div class="card ok-card" role="status">${S.mode === 'swap' ? 'Tap two players to swap their positions.' : 'Tap the player you want to remove.'} <button class="b" data-a="modeoff">Cancel</button></div>` : ''}
     <div class="mt12">${act}</div>
     ${pendHtml(g)}${S.editing ? editForm(g) : ""}
