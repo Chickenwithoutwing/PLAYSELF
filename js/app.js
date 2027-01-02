@@ -794,7 +794,7 @@ const FAQ = [
 ];
 function faqTab() {
   let h = hdr('<button class="b" data-a="tab" data-t="home">← Back</button>', '') + '<div class="t mt8">How PLAYSELF works</div>'
-    + '<div class="card mt8"><b>Welcome!</b><p class="mt8">PLAYSELF is made for padel players of every age. You do not need to know apps like this. Read the short answers below, one at a time. Tap a question to open it.</p><p class="m mt8">Tip: if you are stuck, tap the <b>Home</b> button at the bottom. It always brings you back to the start.</p></div>';
+    + '<div class="card mt8"><b>Welcome!</b><div class="mt8">' + BANNER + '</div><p>PLAYSELF is made for padel players of every age. You do not need to know apps like this. Read the short answers below, one at a time. Tap a question to open it.</p><p class="m mt8">Tip: if you are stuck, tap the <b>Home</b> button at the bottom. It always brings you back to the start.</p></div>';
   FAQ.forEach((sec, si) => {
     h += `<div class="t2 mt12">${esc(sec[0])}</div>` + sec[1].map((q, qi) => `<details class="card faq"${si === 0 && qi === 0 ? ' open' : ''}><summary>${esc(q[0])}</summary><div class="fa">${q[1]}</div></details>`).join('');
   });
