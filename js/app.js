@@ -840,8 +840,9 @@ async function loadStats() {
   (gm.data || []).forEach(g => {
     const res = oneRow(g.match_results), me = (g.match_players || []).find(p => p.user_id === S.uid && p.invite === 'accepted'); if (!res || !me) return;
     const sets = res.sets || [], sa = wonSets(sets), w = sa > sets.length - sa ? 1 : 2; played++; const win = me.team === w; if (win) won++; if (last.length < 10) last.push(win);
-    hist.push({ id: g.id, at: g.starts_at, loc: g.location, type: g.type, ev: g.event_type, name: g.event_name, win, mine: sets.map(x => [x[me.team - 1], x[2 - me.team]]) });
+    hist.push({ id: g.id, at: g.starts_at, loc: g.location, type: g.type, ev: g.event_type, name: g.event_name, win, team: me.team, sets, w, ps: (g.match_players || []).filter(p => p.invite === 'accepted') });
   });
+  await loadIds(hist.slice(0, 10).flatMap(g => g.ps.map(p => p.user_id)));
   S.stats = { pts, played, won, last, hist }; S.troph = tr.error ? [] : (tr.data || []); render();
 }
 const RANGES = [['all', 'All'], ['year', 'Year'], ['6m', '6 months'], ['month', 'Month'], ['10d', '10 days']];
@@ -851,7 +852,8 @@ function historyHtml() {
   const evIco = g => g.ev === 'league' ? `<span title="League">${ico('podium')}</span>` : g.ev === 'tournament' || g.ev === 'mix' ? `<span title="${g.ev === 'mix' ? 'Mixed event' : 'Tournament'}">${ico('cup')}</span>` : '';
   let h = `<div class="card"><div class="row sp"><b>Games played</b><span class="m">${st.hist.length}</span></div>`;
   if (!list.length) return h + '<div class="m mt8">No finished games yet.</div></div>';
-  h += list.map(g => `<button class="hrow2" data-a="game" data-id="${esc(g.id)}" data-from="profile"><span class="hw ${g.win ? 'up' : 'down'}">${g.win ? 'W' : 'L'}</span><span class="hm"><b>${esc(fmtDay(g.at))}</b><span class="m">${esc(g.loc)}${g.name ? ' · ' + esc(g.name) : ''}</span></span><span class="hs">${esc(setsTxt(g.mine))}</span><span class="tag evt">${evIco(g)}${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></button>`).join('');
+  h += list.map(g => { const row = t => { const win = g.w === t, mine = g.team === t; return `<div class="fr n${g.sets.length}${mine ? (g.win ? ' mw' : ' ml') : ''}"><div class="frp">${g.ps.filter(p => p.team === t).map(p => `<span class="av">${esc(ini(p.user_id))}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${g.sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`; };
+    return `<div class="hcard" data-a="game" data-id="${esc(g.id)}" data-from="profile" role="button" tabindex="0"><div class="row sp"><div class="m">${esc(fmtDay(g.at))} · ${esc(g.loc)}${g.name ? ' · ' + esc(g.name) : ''}</div><span class="tag evt">${evIco(g)}${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></div><div class="ftbl">${row(1)}${row(2)}</div></div>`; }).join('');
   if (st.hist.length > n) h += '<button class="b mt8" data-a="gmore">Show more</button>';
   return h + '</div>';
 }
@@ -1126,7 +1128,7 @@ const actions = {
   alopen: () => { S.alOpen = true; loadNotes(); },
   alclose: () => { S.alOpen = false; render(); },
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
-  gmore: () => { S.gshow = (S.gshow || 10) + 10; render(); },
+  gmore: async () => { S.gshow = (S.gshow || 10) + 10; const st = S.stats; if (st) await loadIds(st.hist.slice(0, S.gshow).flatMap(g => g.ps.map(p => p.user_id))); render(); },
   game: d => { stopChat(); S.guesting = false; S.tab = 'game'; S.from = d.from === 'open' ? 'open' : d.from === 'home' ? 'home' : d.from === 'profile' ? 'profile' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.pend = []; render(); loadOne(d.id); },
   leaveask: () => { S.leaving = true; render(); },
   player: async d => {

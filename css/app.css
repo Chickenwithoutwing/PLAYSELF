@@ -208,3 +208,7 @@ button.pbd[aria-pressed="true"]{border-color:var(--text-accent);border-width:2px
 .hrow2 .hm{display:flex;flex-direction:column;min-width:0;flex:1;font-size:13px}.hrow2 .hm .m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hrow2 .hs{font-weight:700;font-size:13px;white-space:nowrap}
 @media (max-width:420px){.hrow2{flex-wrap:wrap}.hrow2 .tag{order:5}}
+
+.hcard{margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);cursor:pointer}
+.hcard .fr.mw{background:color-mix(in srgb,var(--text-success) 22%,transparent);border:1px solid var(--text-success)}.hcard .fr.ml{background:color-mix(in srgb,var(--text-danger) 20%,transparent);border:1px solid var(--text-danger)}
+.hcard .wl{color:var(--text-primary)}
