@@ -73,7 +73,7 @@ begin
   -- finished games with results
   insert into matches(id, created_by, type, starts_at, ends_at, location, is_open, status, event_type, gender, court, city) values
    (P1, B, 'friendly',    now() - interval '3 days',  now() - interval '3 days' + interval '90 minutes',  'Padel Alvalade',    false, 'completed', 'casual', 'male',  'Court 3', 'Lisbon'),
-   (P2, B, 'competitive', now() - interval '7 days',  now() - interval '7 days' + interval '90 minutes',  'Lisbon Padel Club', false, 'completed', 'casual', 'mixed', 'Court 2', 'Lisbon'),
+   (P2, B, 'competitive', now() - interval '7 days',  now() - interval '7 days' + interval '90 minutes',  'Lisbon Padel Club', false, 'completed', 'league', 'mixed', 'Court 2', 'Lisbon'),
    (P3, u[3], 'competitive', now() - interval '12 days', now() - interval '12 days' + interval '90 minutes', 'Cascais Padel Center', false, 'completed', 'casual', 'male', 'Court 1', 'Cascais'),
    (P4, u[4], 'friendly', now() - interval '5 days',  now() - interval '5 days' + interval '90 minutes',  'Padel Alvalade',    false, 'completed', 'casual', 'mixed', 'Court 1', 'Lisbon'),
    (P5, u[1], 'competitive', now() - interval '20 days', now() - interval '20 days' + interval '90 minutes', 'Lisbon Padel Club', false, 'completed', 'casual', 'male', 'Court 6', 'Lisbon');
@@ -122,3 +122,8 @@ begin
    (u[6], 'coach', null, 'verification', '{"specialties":"Juniors and beginners","languages":"Portuguese","price":30,"note":"Certified by the Portuguese Padel Federation.","files":[]}', now() - interval '6 hours'),
    (u[2], 'age', '29', '30', null, now() - interval '1 day');
 end $$;
+
+-- Event tags so the Home feed shows the league podium and tournament/mix trophy icons
+update matches set event_type = 'league', event_name = 'Lisbon Winter League' where id = 'dddddddd-1000-4000-8000-000000000012';
+update matches set event_type = 'tournament', event_name = 'Cascais Open' where id = 'dddddddd-1000-4000-8000-000000000013';
+update matches set event_type = 'mix', event_name = 'Mixed social' where id = 'dddddddd-1000-4000-8000-000000000014';
