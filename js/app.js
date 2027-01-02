@@ -53,6 +53,13 @@ function busy(on) { S.busy = on; document.querySelectorAll('button[data-a],butto
 
 /* ---------- views ---------- */
 const msgEl = () => `<div id="msg" class="msg${S.note && S.note.ok ? ' ok' : ''}" role="alert">${esc(S.note ? S.note.t : '')}</div>`;
+const selOpts = (list, v) => '<option value="">—</option>' + (v && !list.includes(v) ? list.concat([v]) : list).map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+const pickSel = (id, label, list, v) => `<div><label class="l" for="${id}">${label}</label><select id="${id}">${selOpts(list, v || '')}</select></div>`;
+const clubSel = (id, label, v) => {
+  const names = (S.clubs || []).map(c => c.name), oth = !!(S.oth && S.oth[id]);
+  return `<div><label class="l" for="${id}">${label}</label><select id="${id}" data-oth="1"><option value="">—</option>${(v && !oth && !names.includes(v) ? names.concat([v]) : names).map(x => `<option${x === v && !oth ? ' selected' : ''}>${esc(x)}</option>`).join('')}<option value="__other"${oth ? ' selected' : ''}>Other (type it)</option></select>${oth ? `<input id="${id}o" maxlength="60" placeholder="Club name" aria-label="${label}, club name" autocomplete="off">` : ''}</div>`;
+};
+const clubVal = id => { const v = val(id); return v === '__other' ? val(id + 'o') : v; };
 const inp = (id, label, type, attrs = '') => `<div><label class="l" for="${id}">${label}</label><input id="${id}" type="${type}" ${attrs}></div>`;
 const logo = sub => `<div class="mb20 center lgo"><div class="brand"><span class="dot"></span><b>PLAYSELF</b></div>${sub ? `<div class="mt4 m">${sub}</div>` : ''}</div>`;
 
@@ -97,8 +104,8 @@ const views = {
     ${inp('e', 'Email', 'email', 'maxlength="80" autocomplete="email"')}
     ${inp('ph', 'Phone', 'tel', 'maxlength="20" placeholder="+351 ..." autocomplete="tel"')}
     <div class="mt12 m">Where do you play?</div>
-    <div class="two">${inp('co', 'Country', 'text', 'maxlength="40"')}${inp('ci', 'City', 'text', 'maxlength="40"')}</div>
-    ${inp('cl', 'Club (optional)', 'text', 'maxlength="60" placeholder="Club where you play"')}
+    <div class="two">${pickSel('co', 'Country', PS_COUNTRIES, '')}${inp('ci', 'City', 'text', 'maxlength="40"')}</div>
+    ${clubSel('cl', 'Club (optional)', '')}
     ${inp('p1', 'Password', 'password', 'maxlength="128" autocomplete="new-password"')}
     <div class="mt4 m">At least 8 characters.</div>
     ${legalLine()}
@@ -197,7 +204,7 @@ const avgLv = g => { const a = members(g).filter(p => !gone(p.user_id)).map(p =>
 const TYPE = { friendly: 'Friendly', competitive: 'Competitive' }, EVT = { casual: 'Casual', tournament: 'Tournament', mix: 'Mix', league: 'League' }, GEN = { mixed: 'Mixed', male: 'Men', female: 'Women' };
 const RPC_MSG = {
   'you have another game at that time': 'You already have a game at that time.',
-  'game is full': 'This game is already full.', 'guests can only play friendly games': 'Guests can only be added to friendly games.', 'that spot is taken': 'That spot was just taken. Choose another.', 'only players can add a guest': 'Only players of this game can add a guest.', 'too many guests today': 'You added too many guests today. Try again tomorrow.', 'the name must be 1 to 30 characters': 'The name can have up to 30 characters.', 'the name has invalid characters': 'The name has invalid characters.', 'game not available': 'This game is no longer available.',
+  'game is full': 'This game is already full.', 'that club is already in the list': 'That club is already in the list.', 'the club name must be 2 to 60 characters': 'The club name must be 2 to 60 characters.', 'guests can only play friendly games': 'Guests can only be added to friendly games.', 'that spot is taken': 'That spot was just taken. Choose another.', 'only players can add a guest': 'Only players of this game can add a guest.', 'too many guests today': 'You added too many guests today. Try again tomorrow.', 'the name must be 1 to 30 characters': 'The name can have up to 30 characters.', 'the name has invalid characters': 'The name has invalid characters.', 'game not available': 'This game is no longer available.',
   'you cannot join this game': 'You cannot join this game.', 'already in this game': 'You are already in this game.',
   'start time must be in the future': 'The game must start in the future.', 'start time is too far away': 'Choose a date within the next year.',
   'invalid duration': 'Choose a duration between 30 minutes and 4 hours.', 'place is too long': 'The place name is too long.',
@@ -510,7 +517,7 @@ function profileTab() {
   let h = hdr(`<button class="b" data-a="tab" data-t="home">← Back</button><span class="t">Profile</span>`, pb('friends', 'userplus', 'Friends and find players') + pb('fb', 'think', 'Feedback or contact the PLAYSELF team')) + errEl();
   const hero = `<div class="phero"><div class="pg1">${bd(st ? st.played : '…', 'Games')}</div><div class="pg3">${bd(nt, 'Trophies', 'trophies')}</div><div class="pg2"><span class="av pav">${esc(initialsOf(p))}</span></div><div class="pg4">${bd(Number(p.level).toFixed(2), 'Level')}</div><div class="pg6">${bd(nf, 'Friends', 'friends')}</div></div>`;
   const info = `<div class="center mt12"><div class="t">${esc(p.first_name)} ${esc(p.last_name)}</div><div class="m">${esc(p.plays_at)} · ${esc(p.city)}, ${esc(p.country)} · ${lbl(Number(p.level))}</div>${p.bio ? `<div class="mt8">${esc(p.bio)}</div>` : ''}${cv || S.isAdmin ? `<div class="row c w mt8">${cv ? '<span class="tag">Coach · Verified</span>' : ''}</div>` : ''}</div>
-    <div class="card mt12"><div class="row sp"><div><b>Details</b><div class="m mt4">Visible to everyone</div></div>${pb('edit', 'pencil', 'Edit profile')}</div><div class="two mt8">${det('Dominant hand', p.hand ? (p.hand === 'left' ? 'Left' : 'Right') : '')}${det('Preferred side', p.side ? { left: 'Left', right: 'Right', no_preference: 'Either' }[p.side] : '')}${det('Age', p.age ? String(p.age) : '')}${det('Nationality', p.nationality)}</div>${p.club ? `<div class="m mt8">Club you represent</div><b>${esc(p.club)}</b>` : ''}</div>`;
+    <div class="card mt12"><div class="row sp"><div><b>Details</b><div class="m mt4">Visible to everyone</div></div>${pb('edit', 'pencil', 'Edit profile')}</div><div class="two mt8">${det('Dominant hand', p.hand ? (p.hand === 'left' ? 'Left' : 'Right') : '')}${det('Preferred side', p.side ? { left: 'Left', right: 'Right', no_preference: 'Either' }[p.side] : '')}${det('City', p.city)}${det('Age', p.age ? String(p.age) : '')}${det('Nationality', p.nationality)}</div>${p.club ? `<div class="m mt8">Club you represent</div><b>${esc(p.club)}</b>` : ''}</div>`;
   const pct = st && st.played ? Math.round(st.won / st.played * 100) : 0, l10 = st ? st.last : [], w10 = l10.filter(Boolean).length;
   const rel = `<div class="card"><b>Reliability</b><div class="row sp mt8"><div class="grow"><div class="row pst"><div><span class="m">Total games</span><b>${st ? st.played : '…'}</b></div><div><span class="m">Total won</span><b>${st ? st.won : '…'}</b></div></div><div class="row pst mt12"><div><span class="m">Last 10 games</span><b>${l10.length}</b></div><div><span class="m">Won in those</span><b>${w10}</b></div></div></div><svg class="ring" viewBox="0 0 64 64" role="img" aria-label="Win rate ${pct} percent"><circle class="rg0" cx="32" cy="32" r="26"/><circle class="rg1" cx="32" cy="32" r="26" stroke-dasharray="${(pct * 1.634).toFixed(1)} 163.4" transform="rotate(-90 32 32)"/><text class="rgt" x="32" y="37" text-anchor="middle">${pct}%</text></svg></div></div>`;
   const top = h; h = `<div class="card"><b>Friends</b>`;
@@ -527,9 +534,9 @@ function profileTab() {
   h += `</div><form class="card" data-f="pedit" novalidate><b>Edit profile</b>
     <label class="l" for="pbio">About you</label><textarea id="pbio" rows="3" maxlength="240">${esc(p.bio || '')}</textarea>
     <div class="two">${sel('phand', 'Hand', [['', '—'], ['right', 'Right'], ['left', 'Left']], p.hand)}${sel('pside', 'Side', [['', '—'], ['left', 'Left'], ['right', 'Right'], ['no_preference', 'Either']], p.side)}</div>
-    <div class="two">${inp('pnat', 'Nationality', 'text', `maxlength="30" value="${esc(p.nationality || '')}"`)}${inp('pclub', 'Club you represent', 'text', `maxlength="60" value="${esc(p.club || '')}"`)}</div>
-    ${inp('pplays', 'Where you play', 'text', `maxlength="60" value="${esc(p.plays_at)}"`)}
-    <div class="two">${inp('pcity', 'City', 'text', `maxlength="40" value="${esc(p.city)}"`)}${inp('pcountry', 'Country', 'text', `maxlength="40" value="${esc(p.country)}"`)}</div>
+    <div class="two">${pickSel('pnat', 'Nationality', PS_NATIONALITIES, p.nationality || '')}${clubSel('pclub', 'Club you represent', p.club || '')}</div>
+    ${clubSel('pplays', 'Where you play', p.plays_at)}
+    <div class="two">${inp('pcity', 'City', 'text', `maxlength="40" value="${esc(p.city)}"`)}${pickSel('pcountry', 'Country', PS_COUNTRIES, p.country)}</div>
     <div id="pemsg" class="msg" role="alert"></div><button type="submit" class="big p">Save profile</button></form>
     <div class="card"><b>Account details</b><div class="m mt4">Your first change to each of these is instant. After that, a change has to be approved by the PLAYSELF team.</div>
     <form data-f="pname" class="mt8" novalidate><div class="two">${inp('pfn', 'First name (one word)', 'text', `maxlength="30" value="${esc(p.first_name)}"`)}${inp('pln', 'Last name', 'text', `maxlength="30" value="${esc(p.last_name)}"`)}</div><button type="submit" class="b mt8">Change name</button></form>
@@ -981,6 +988,9 @@ function adminTab() {
   h += a.fb.map(f => `<div class="card"><div class="row sp"><b>${esc(nm(f.user_id))}</b><span class="tag">${esc(f.type)}</span></div><div class="mt8">${esc(f.body)}</div>${fl(f.attachments)}${f.reply ? `<div class="reply mt8"><b>Reply:</b> ${esc(f.reply)}</div>` : ''}
     ${S.replyId === f.id ? `<form data-f="fbreply" class="mt8" novalidate><textarea id="rtext" rows="3" maxlength="500" aria-label="Reply"></textarea>${msgEl()}<div class="row mt8"><button type="submit" class="b chip" aria-pressed="true">Send reply</button><button type="button" class="b" data-a="freplyno">Cancel</button></div></form>`
       : `<div class="row mt8"><button class="b" data-a="freply" data-id="${f.id}">Reply</button><button class="b" data-a="fclose" data-id="${f.id}">Close</button></div>`}</div>`).join('') || '<div class="card m">No open messages.</div>';
+  const cl = S.clubs || [];
+  h += `<div class="m mt14">Clubs list (${cl.length})</div><div class="m">Players choose their club from this list. They can also type another one.</div>` + cl.map(x => `<div class="card"><div class="row sp"><b class="grow">${esc(x.name)}</b><button class="b" data-a="clubrm" data-id="${x.id}">Remove</button></div></div>`).join('') +
+    `<form data-f="clubadd" class="card" novalidate><label class="l" for="cbn">Add a club</label><input id="cbn" maxlength="60" autocomplete="off">${msgEl()}<button type="submit" class="b chip mt8" aria-pressed="true">Add club</button></form>`;
   h += `<div class="m mt14">Video channels (${a.ms.length})</div>` + a.ms.map(x => `<div class="card"><div class="row sp"><div class="grow"><b>${esc(x.title || (x.handle ? '@' + x.handle : 'Channel'))}</b><div class="m">${esc(x.handle ? '@' + x.handle : x.channel_id)}${x.channel_id ? '' : ' · not loaded yet'}</div></div><button class="b" data-a="mrm" data-id="${x.id}">Remove</button></div></div>`).join('') +
     `<form data-f="msrc" class="card" novalidate><label class="l" for="msi">Add a YouTube channel</label><input id="msi" maxlength="120" placeholder="youtube.com/@name" autocomplete="off">${msgEl()}<div class="row mt8"><button type="submit" class="b chip" aria-pressed="true">Add channel</button><button type="button" class="b" data-a="mrefresh">Refresh videos</button></div></form>`;
   return h;
@@ -1021,6 +1031,8 @@ async function onAuth(ev, session) {
   S.uid = null; S.profile = null;
   if (['loading', 'home', 'level', 'error'].includes(S.view)) go('entry', noteOnce());
 }
+async function loadClubs() { const r = await sb.from('clubs').select('id,name').order('name', { ascending: true }).limit(2000); if (!r.error) { S.clubs = r.data || []; render(); } }
+loadClubs();
 sb.auth.onAuthStateChange((ev, session) => { setTimeout(() => onAuth(ev, session), 0); });  // never await supabase calls inside this callback
 
 /* ---------- actions ---------- */
@@ -1074,6 +1086,12 @@ const actions = {
   },
   ytplay: d => { if (YTID.test(d.v || '')) { S.ytCur = d.v; render(); window.scrollTo(0, 0); } },
   ytclose: () => { S.ytCur = null; render(); },
+  clubrm: async d => {
+    const id = Number(d.id); if (!Number.isInteger(id)) return;
+    busy(true); const { error } = await sb.rpc('admin_remove_club', { p_id: id }); busy(false);
+    if (error) { S.err = rpcErr(error); return render(); }
+    await loadClubs();
+  },
   mrm: async d => {
     busy(true); const { error } = await sb.rpc('admin_remove_media_source', { p_id: Number(d.id) }); busy(false);
     if (error) { S.err = 'We could not remove this channel.'; return render(); }
@@ -1225,6 +1243,12 @@ const actions = {
 function keepText() { ['cw', 'cn'].forEach(k => { const e = document.getElementById(k); if (e) S.ans[k] = e.value.trim().slice(0, 60); }); }
 
 const forms = {
+  clubadd: async () => {
+    const n = val('cbn'); if (n.length < 2 || n.length > 60) return say('Write the club name (2 to 60 characters).');
+    busy(true); const { error } = await sb.rpc('admin_add_club', { p_name: n }); busy(false);
+    if (error) return say(rpcErr(error));
+    say('Club added.', true); await loadClubs();
+  },
   msrc: async () => {
     const t = val('msi'); let handle = null, channel = null;
     try {
@@ -1284,13 +1308,13 @@ const forms = {
     (r.data || []).forEach(x => { S.pf[x.id] = Object.assign({}, S.pf[x.id] || {}, x); }); S.sr = (r.data || []).map(x => x.id); render();
   },
   pedit: async () => {
-    const v = { bio: val('pbio'), hand: val('phand') || null, side: val('pside') || null, nationality: val('pnat'), club: val('pclub'), plays_at: val('pplays'), city: val('pcity'), country: val('pcountry') };
+    const v = { bio: val('pbio'), hand: val('phand') || null, side: val('pside') || null, nationality: val('pnat'), club: clubVal('pclub'), plays_at: clubVal('pplays'), city: val('pcity'), country: val('pcountry') };
     const e = document.getElementById('pemsg'); e.className = 'msg';
     if (v.bio.length > 240 || v.nationality.length > 30 || v.club.length > 60) { e.textContent = 'One of the fields is too long.'; return; }
     if (!v.plays_at || v.plays_at.length > 60 || !v.city || v.city.length > 40 || v.country.length < 2 || v.country.length > 40) { e.textContent = 'Fill in where you play, your city and your country.'; return; }
     busy(true); const { error } = await sb.from('profiles').update(v).eq('id', S.uid); busy(false);
     if (error) { e.textContent = 'We could not save your profile. Please try again.'; return; }
-    await refreshProfile(); S.flash = 'Profile saved.'; render();
+    await refreshProfile(); S.oth = {}; S.flash = 'Profile saved.'; render();
   },
   pname: async () => {
     const f = val('pfn'), l = val('pln'), m = document.getElementById('pamsg'); m.className = 'msg';
@@ -1441,7 +1465,7 @@ const forms = {
     if (error) say(friendly(error));            // on success the auth listener moves on
   },
   signup: async () => {
-    const f = val('f'), l = val('l'), ag = parseInt(val('ag'), 10), ge = val('ge'), e = val('e'), ph = val('ph'), co = val('co'), ci = val('ci'), cl = val('cl');
+    const f = val('f'), l = val('l'), ag = parseInt(val('ag'), 10), ge = val('ge'), e = val('e'), ph = val('ph'), co = val('co'), ci = val('ci'), cl = clubVal('cl');
     const pw = document.getElementById('p1').value;
     if (!f || f.length > 30 || !l || l.length > 30) return say('Enter your first and last name.');
     if (!(ag >= 13 && ag <= 99)) return say('Age must be between 13 and 99.');
@@ -1501,6 +1525,7 @@ document.addEventListener('change', e => {
   const t = e.target; if (!t.matches) return;
   if (t.matches('input[type=file][data-up]')) uploadMedia(t);
   else if (t.matches('input[type=file][data-fbup]')) uploadFb(t);
+  else if (t.matches('select[data-oth]')) { S.oth = S.oth || {}; S.oth[t.id] = t.value === '__other'; render(); }
   else if (t.id === 'fbt' && (FBT.includes(t.value) || t.value === COACHT || t.value === DELT)) { S.fbt = t.value; render(); }
 });
 document.addEventListener('keydown', e => {
