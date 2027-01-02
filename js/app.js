@@ -901,25 +901,30 @@ function compView() {
 const FBT = ['Feedback', 'Report a problem', 'Ask a question'], STTXT = { new: 'Sent', answered: 'Answered', closed: 'Closed' };
 async function loadHelp() {
   const [f, cr, cp] = await Promise.all([
-    sb.from('feedback_messages').select('id,type,body,status,reply,created_at').eq('user_id', S.uid).order('created_at', { ascending: false }).limit(10),
+    sb.from('feedback_messages').select('id,type,body,status,reply,attachments,created_at').eq('user_id', S.uid).order('created_at', { ascending: false }).limit(10),
     sb.from('change_requests').select('id,field,status').eq('user_id', S.uid).eq('field', 'coach').order('created_at', { ascending: false }).limit(5),
     sb.from('coach_profiles').select('specialties,languages,price_per_hour,verified').eq('user_id', S.uid).maybeSingle()
   ]);
   S.fb = f.data || []; S.myreq = cr.data || []; S.coach = cp.data || null; render();
 }
+const COACHT = 'Request coach access', FBF_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
 function helpHtml() {
-  let h = `<form class="card" data-f="fb" novalidate><b>Contact the PLAYSELF team</b><div class="m mt4">Send feedback, report a problem or ask a question. Replies arrive in your alerts.</div>
-    <label class="l" for="fbt">Type</label><select id="fbt">${FBT.map(x => `<option>${x}</option>`).join('')}</select>
-    <label class="l" for="fbb">Message</label><textarea id="fbb" rows="3" maxlength="500"></textarea>
-    <div id="fbmsg" class="msg" role="alert"></div><button type="submit" class="big p">Send message</button>`;
-  if (S.fb && S.fb.length) h += `<div class="m mt12">Your messages</div>` + S.fb.map(f => `<div class="prow"><div class="row sp"><span class="tag">${esc(f.type)}</span><span class="m">${esc(STTXT[f.status] || f.status)}</span></div><div class="mt4">${esc(f.body)}</div>${f.reply ? `<div class="reply mt4"><b>PLAYSELF team:</b> ${esc(f.reply)}</div>` : ''}</div>`).join('');
-  h += '</form>';
-  const c = S.coach, rq = S.myreq || [], pend = rq.find(r => r.status === 'pending'), rej = rq[0] && rq[0].status === 'rejected';
-  if (c && c.verified) h += `<div class="card"><div class="row sp"><b>Coach</b><span class="tag">Verified</span></div><div class="mt8">${esc(c.specialties)}</div><div class="m">${c.languages ? esc(c.languages) + ' · ' : ''}${esc(Number(c.price_per_hour).toFixed(0))} € per hour</div></div>`;
+  const c = S.coach, rq = S.myreq || [], pend = rq.find(r => r.status === 'pending'), rej = rq[0] && rq[0].status === 'rejected', verified = !!(c && c.verified);
+  const types = verified || pend ? FBT : FBT.concat([COACHT]), ty = types.includes(S.fbt) ? S.fbt : FBT[0], isC = ty === COACHT, files = S.fbfiles || [];
+  let h = '';
+  if (verified) h += `<div class="card"><div class="row sp"><b>Coach</b><span class="tag">Verified</span></div><div class="mt8">${esc(c.specialties)}</div><div class="m">${c.languages ? esc(c.languages) + ' · ' : ''}${esc(Number(c.price_per_hour).toFixed(0))} € per hour</div></div>`;
   else if (pend) h += `<div class="card"><b>Coach request</b><div class="m mt4">Sent to the PLAYSELF team. You will get an alert with the answer.</div></div>`;
-  else h += `<form class="card" data-f="coach" novalidate><b>Are you a coach?</b><div class="m mt4">Ask the PLAYSELF team to verify you as a coach. Other players will see you as a coach on your profile.</div>${rej ? '<div class="m mt4">Your last request was not approved. You can send a new one.</div>' : ''}
-    ${inp('csp', 'Specialties', 'text', 'maxlength="80" placeholder="For example: beginners, smash, juniors"')}${inp('clg', 'Languages (optional)', 'text', 'maxlength="60"')}${inp('cpr', 'Price per hour (€)', 'number', 'min="0" max="500" inputmode="decimal"')}
-    <div id="comsg" class="msg" role="alert"></div><button type="submit" class="big">Request coach status</button></form>`;
+  h += `<form class="card" data-f="fb" novalidate><b>Contact the PLAYSELF team</b><div class="m mt4">Send feedback, report a problem, ask a question${verified || pend ? '' : ' or ask to be verified as a coach'}. Replies arrive in your alerts.</div>
+    <label class="l" for="fbt">Type</label><select id="fbt">${types.map(x => `<option${x === ty ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
+  if (isC) h += `<div class="m mt8">Other players will see you as a coach on your profile once the team approves.${rej ? ' Your last request was not approved. You can send a new one.' : ''}</div>
+    ${inp('csp', 'Specialties', 'text', 'maxlength="80" placeholder="For example: beginners, smash, juniors"')}${inp('clg', 'Languages (optional)', 'text', 'maxlength="60"')}${inp('cpr', 'Price per hour (€)', 'number', 'min="0" max="500" inputmode="decimal"')}`;
+  h += `<label class="l" for="fbb">${isC ? 'Message (optional)' : 'Message'}</label><textarea id="fbb" rows="3" maxlength="500"></textarea>
+    <div class="m mt8">Attachments (optional, up to 3): ${isC ? 'a coaching certificate or licence helps the team verify you. ' : 'a screenshot or document helps the team. '}JPG, PNG, WebP or PDF, 10 MB each. Only you and the PLAYSELF team can open them.</div>
+    ${files.map((f, k) => `<div class="row sp prow"><span class="grow">📎 ${esc(f.name)}</span><button type="button" class="b" data-a="fbfrm" data-k="${k}">Remove</button></div>`).join('')}
+    ${files.length < 3 ? `<label class="b filebtn mt8${S.fbup ? ' dis' : ''}">${S.fbup ? 'Uploading…' : 'Attach a file'}<input class="vh" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" data-fbup="1"${S.fbup ? ' disabled' : ''}></label>` : ''}
+    <div id="fbmsg" class="msg" role="alert"></div><button type="submit" class="big p">${isC ? 'Send coach request' : 'Send message'}</button>`;
+  if (S.fb && S.fb.length) h += `<div class="m mt12">Your messages</div>` + S.fb.map(f => `<div class="prow"><div class="row sp"><span class="tag">${esc(f.type)}</span><span class="m">${esc(STTXT[f.status] || f.status)}</span></div><div class="mt4">${esc(f.body)}</div>${Array.isArray(f.attachments) && f.attachments.length ? `<div class="m mt4">📎 ${f.attachments.length} attached</div>` : ''}${f.reply ? `<div class="reply mt4"><b>PLAYSELF team:</b> ${esc(f.reply)}</div>` : ''}</div>`).join('');
+  h += '</form>';
   if (S.isAdmin) h += `<button class="big mt12" data-a="tab" data-t="admin">Open the admin console</button>`;
   return h;
 }
@@ -927,22 +932,25 @@ const FLD = { name: 'Name', age: 'Age', gender: 'Gender', birth_date: 'Birth dat
 async function loadAdmin() {
   const [rq, fb, ms] = await Promise.all([
     sb.from('change_requests').select('id,user_id,field,old_value,new_value,extra,created_at').eq('status', 'pending').order('created_at', { ascending: true }).limit(50),
-    sb.from('feedback_messages').select('id,user_id,type,body,status,reply,created_at').neq('status', 'closed').order('created_at', { ascending: false }).limit(50),
+    sb.from('feedback_messages').select('id,user_id,type,body,status,reply,attachments,created_at').neq('status', 'closed').order('created_at', { ascending: false }).limit(50),
     sb.from('media_sources').select('id,handle,channel_id,title').order('id', { ascending: true })
   ]);
   if (rq.error || fb.error) { S.err = 'We could not load the admin console.'; S.adm = S.adm || { rq: [], fb: [] }; return render(); }
-  S.adm = { rq: rq.data || [], fb: fb.data || [], ms: ms.error ? [] : (ms.data || []) }; await loadIds(S.adm.rq.map(r => r.user_id).concat(S.adm.fb.map(f => f.user_id))); S.err = null; render();
+  const paths = []; (rq.data || []).forEach(r => ((r.extra && r.extra.files) || []).forEach(x => paths.push(x.path))); (fb.data || []).forEach(f => (Array.isArray(f.attachments) ? f.attachments : []).forEach(x => paths.push(x.path)));
+  const urls = {}; if (paths.length) { const sg = await sb.storage.from('feedback-files').createSignedUrls(paths, 3600); (sg.data || []).forEach(x => { if (x.signedUrl && /^https:\/\//.test(x.signedUrl)) urls[x.path] = x.signedUrl; }); }
+  S.adm = { rq: rq.data || [], fb: fb.data || [], urls, ms: ms.error ? [] : (ms.data || []) }; await loadIds(S.adm.rq.map(r => r.user_id).concat(S.adm.fb.map(f => f.user_id))); S.err = null; render();
 }
 function adminTab() {
   const back = `<button class="b" data-a="tab" data-t="profile">← Back</button>`, a = S.adm;
   if (!S.isAdmin) return `<div class="mt12">${back}</div><div class="card m">You do not have access to this page.</div>`;
   if (!a) return `<div class="mt12">${back}</div>${errEl() || '<p class="m center pad-s">Loading…</p>'}`;
   const val2 = r => r.field === 'coach' ? `${esc((r.extra && r.extra.specialties) || '')} · ${esc((r.extra && r.extra.languages) || '')} · ${esc((r.extra && r.extra.price) ?? '')} €/h` : `${esc(r.old_value || '–')} → <b>${esc(r.new_value)}</b>`;
+  const fl = l => (Array.isArray(l) ? l : []).map(x => a.urls && a.urls[x.path] ? `<div class="mt4"><a class="flk" href="${esc(a.urls[x.path])}" target="_blank" rel="noopener noreferrer">📎 ${esc(x.name || 'file')}</a></div>` : `<div class="m mt4">📎 ${esc(x.name || 'file')} (not available)</div>`).join('');
   let h = `<div class="row sp mt12"><div class="t">Admin console</div>${back}</div>${errEl()}<div class="m mt14">Approvals waiting (${a.rq.length})</div>`;
-  h += a.rq.map(r => `<div class="card"><div class="row sp"><b>${esc(nm(r.user_id))}</b><span class="tag">${esc(FLD[r.field] || r.field)}</span></div><div class="mt8">${val2(r)}</div>
+  h += a.rq.map(r => `<div class="card"><div class="row sp"><b>${esc(nm(r.user_id))}</b><span class="tag">${esc(FLD[r.field] || r.field)}</span></div><div class="mt8">${val2(r)}</div>${r.extra && r.extra.note ? `<div class="mt4">${esc(r.extra.note)}</div>` : ''}${fl(r.extra && r.extra.files)}
     <div class="row mt8"><button class="b chip" aria-pressed="true" data-a="cdecide" data-id="${r.id}" data-ok="1">Approve</button><button class="b" data-a="cdecide" data-id="${r.id}" data-ok="0">Reject</button></div></div>`).join('') || '<div class="card m">Nothing waiting.</div>';
   h += `<div class="m mt14">Messages from players (${a.fb.length})</div>`;
-  h += a.fb.map(f => `<div class="card"><div class="row sp"><b>${esc(nm(f.user_id))}</b><span class="tag">${esc(f.type)}</span></div><div class="mt8">${esc(f.body)}</div>${f.reply ? `<div class="reply mt8"><b>Reply:</b> ${esc(f.reply)}</div>` : ''}
+  h += a.fb.map(f => `<div class="card"><div class="row sp"><b>${esc(nm(f.user_id))}</b><span class="tag">${esc(f.type)}</span></div><div class="mt8">${esc(f.body)}</div>${fl(f.attachments)}${f.reply ? `<div class="reply mt8"><b>Reply:</b> ${esc(f.reply)}</div>` : ''}
     ${S.replyId === f.id ? `<form data-f="fbreply" class="mt8" novalidate><textarea id="rtext" rows="3" maxlength="500" aria-label="Reply"></textarea>${msgEl()}<div class="row mt8"><button type="submit" class="b chip" aria-pressed="true">Send reply</button><button type="button" class="b" data-a="freplyno">Cancel</button></div></form>`
       : `<div class="row mt8"><button class="b" data-a="freply" data-id="${f.id}">Reply</button><button class="b" data-a="fclose" data-id="${f.id}">Close</button></div>`}</div>`).join('') || '<div class="card m">No open messages.</div>';
   h += `<div class="m mt14">Video channels (${a.ms.length})</div>` + a.ms.map(x => `<div class="card"><div class="row sp"><div class="grow"><b>${esc(x.title || (x.handle ? '@' + x.handle : 'Channel'))}</b><div class="m">${esc(x.handle ? '@' + x.handle : x.channel_id)}${x.channel_id ? '' : ' · not loaded yet'}</div></div><button class="b" data-a="mrm" data-id="${x.id}">Remove</button></div></div>`).join('') +
@@ -1298,21 +1306,26 @@ const forms = {
     S.compEdit = null; S.flash = 'Result saved.'; await loadComp(S.comp.c.id);
   },
   fb: async () => {
-    const e = document.getElementById('fbmsg'), ty = val('fbt'), body = val('fbb');
-    if (!FBT.includes(ty) || !body) { e.textContent = 'Write your message first.'; return; }
+    const e = document.getElementById('fbmsg'), ty = val('fbt'), body = val('fbb'), files = (S.fbfiles || []).map(f => ({ path: f.path, name: f.name }));
+    if (S.fbup) { e.textContent = 'Wait for the file to finish uploading.'; return; }
     if (body.length > 500) { e.textContent = 'Messages can have up to 500 characters.'; return; }
-    busy(true); const { error } = await sb.rpc('send_feedback', { p_type: ty, p_body: body }); busy(false);
+    if (ty === COACHT) {
+      const sp = val('csp'), lg = val('clg'), pr = Number(val('cpr'));
+      if (!sp || sp.length > 80) { e.textContent = 'Write your specialties in up to 80 characters.'; return; }
+      if (lg.length > 60) { e.textContent = 'The languages are too long.'; return; }
+      if (val('cpr') === '' || !(pr >= 0 && pr <= 500)) { e.textContent = 'The price must be between 0 and 500.'; return; }
+      busy(true); const { error } = await sb.rpc('request_coach', { p_spec: sp, p_lang: lg, p_price: pr, p_note: body, p_files: files }); busy(false);
+      if (error) { e.textContent = rpcErr(error); return; }
+      S.fbfiles = []; S.fbt = null; S.flash = 'Request sent to the PLAYSELF team.'; await loadHelp(); return;
+    }
+    if (!FBT.includes(ty) || !body) { e.textContent = 'Write your message first.'; return; }
+    busy(true); const { error } = await sb.rpc('send_feedback', { p_type: ty, p_body: body, p_files: files }); busy(false);
     if (error) { e.textContent = rpcErr(error); return; }
-    S.flash = 'Message sent. Thank you.'; await loadHelp();
+    S.fbfiles = []; S.flash = 'Message sent. Thank you.'; await loadHelp();
   },
-  coach: async () => {
-    const e = document.getElementById('comsg'), sp = val('csp'), lg = val('clg'), pr = Number(val('cpr'));
-    if (!sp || sp.length > 80) { e.textContent = 'Write your specialties in up to 80 characters.'; return; }
-    if (lg.length > 60) { e.textContent = 'The languages are too long.'; return; }
-    if (val('cpr') === '' || !(pr >= 0 && pr <= 500)) { e.textContent = 'The price must be between 0 and 500.'; return; }
-    busy(true); const { error } = await sb.rpc('request_coach', { p_spec: sp, p_lang: lg, p_price: pr }); busy(false);
-    if (error) { e.textContent = rpcErr(error); return; }
-    S.flash = 'Request sent to the PLAYSELF team.'; await loadHelp();
+  fbfrm: async d => {
+    const k = Number(d.k), f = (S.fbfiles || [])[k]; if (!f) return;
+    S.fbfiles.splice(k, 1); render(); sb.storage.from('feedback-files').remove([f.path]);
   },
   fbreply: async () => {
     const text = val('rtext'); if (!text) return say('Write a reply.'); if (text.length > 500) return say('Replies can have up to 500 characters.');
@@ -1419,7 +1432,23 @@ document.addEventListener('click', e => {
   const fn = actions[t.dataset.a];
   if (fn) fn(t.dataset);
 });
-document.addEventListener('change', e => { if (e.target.matches && e.target.matches('input[type=file][data-up]')) uploadMedia(e.target); });
+async function uploadFb(input) {
+  const f = input.files && input.files[0]; input.value = ''; if (!f || S.fbup) return;
+  const ext = FBF_EXT[f.type], m = document.getElementById('fbmsg'), say2 = t => { if (m) m.textContent = t; };
+  if (!ext) return say2('Use a JPG, PNG, WebP or PDF file.');
+  if (f.size > 10 * 1048576) return say2('That file is too big. The limit is 10 MB.');
+  if ((S.fbfiles || []).length >= 3) return say2('You can attach up to 3 files.');
+  S.fbup = true; render();
+  const path = `${S.uid}/${crypto.randomUUID()}.${ext}`, up = await sb.storage.from('feedback-files').upload(path, f, { contentType: f.type, upsert: false });
+  S.fbup = false;
+  if (!up.error) { S.fbfiles = (S.fbfiles || []).concat([{ path, name: String(f.name || 'file').replace(/[^A-Za-z0-9 ._-]/g, '').slice(0, 60) || 'file' }]); render(); } else { render(); say2('The upload failed. Please try again.'); }
+}
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.matches) return;
+  if (t.matches('input[type=file][data-up]')) uploadMedia(t);
+  else if (t.matches('input[type=file][data-fbup]')) uploadFb(t);
+  else if (t.id === 'fbt' && (FBT.includes(t.value) || t.value === COACHT)) { S.fbt = t.value; render(); }
+});
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.card.click[data-a]')) { e.preventDefault(); e.target.click(); }
 });
