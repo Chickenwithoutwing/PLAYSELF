@@ -53,7 +53,8 @@ Padel app: schedule games, find players at your level. Static site (GitHub Pages
 ## Competitions and games
 - Every signed-in user can read every competition (league, tournament, mix, free). Only organizers can add players (`add_competition_player`), add matches, enter results and link games to it. Organizers are the creator plus any player the creator promotes (`competition_players.role = 'organizer'`, `set_competition_organizer`); only the creator can promote or demote and delete the competition. Checks use `is_comp_organizer()`.
 - Matches inside a competition open a details page (`cmatchTab`); its Event row links back to the competition.
-- A normal game can optionally belong to a competition (`matches.competition_id`, set with `set_match_competition`: the game's creator, who must also be an organizer of that competition). Its Event row then links to the competition, and the competition page lists it under "Games played in PLAYSELF". A game tagged League or Tournament with no link is a competition that is not in the app yet (plain text event name).
+- Organizers can edit a competition (name, and for leagues/mixes/free: show the games **in rounds** or as **just a list**) and rearrange the games with the arrows and the round dropdown (`edit_competition`, `set_competition_order`). Tournaments always use knockout rounds.
+- A normal game can optionally belong to a competition (`matches.competition_id`, set with `set_match_competition`: the game's creator, who must also be an organizer of that competition). Its Event row then links to the competition, and it appears in the same list as the organizer's matches (same rounds, same ordering, and its result counts in the league table). A game tagged League or Tournament with no link is a competition that is not in the app yet (plain text event name).
 - League points are individual: both players of the winning pair get 3 points; equal points share a position.
 
 ## Profile photos

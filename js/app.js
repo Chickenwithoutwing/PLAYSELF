@@ -945,10 +945,10 @@ async function loadComps() {
 }
 async function loadComp(id) {
   const [c, p, m, gm] = await Promise.all([
-    sb.from('competitions').select('id,organizer_id,kind,name,created_at').eq('id', id).maybeSingle(),
+    sb.from('competitions').select('id,organizer_id,kind,name,layout,created_at').eq('id', id).maybeSingle(),
     sb.from('competition_players').select('user_id,role').eq('competition_id', id),
     sb.from('competition_matches').select('id,stage,round_name,team_a,team_b,sets,position').eq('competition_id', id).order('position', { ascending: true }),
-    sb.from('matches').select('id,starts_at,location,type,status,match_players(team,user_id,invite),match_results(sets)').eq('competition_id', id).neq('status', 'cancelled').order('starts_at', { ascending: false }).limit(50)
+    sb.from('matches').select('id,starts_at,location,type,status,competition_round,competition_pos,match_players(team,user_id,invite),match_results(sets)').eq('competition_id', id).neq('status', 'cancelled').order('starts_at', { ascending: true }).limit(100)
   ]);
   if (c.error || !c.data) { S.comp = null; S.err = 'This competition is not available.'; return render(); }
   const players = (p.data || []).map(x => x.user_id), roles = {}; (p.data || []).forEach(x => { roles[x.user_id] = x.role; }); const games = gm.error ? [] : (gm.data || []); await loadIds(players.concat(c.data.organizer_id, games.flatMap(g => (g.match_players || []).map(x => x.user_id))));
@@ -958,7 +958,7 @@ const teamTxt = ids => (ids || []).map(nm).join(' & ');
 const wonSets = s => (s || []).filter(x => x[0] > x[1]).length;
 function standings(cp) {
   const T = {}; cp.players.forEach(id => { T[id] = { id, p: 0, w: 0, l: 0, sf: 0, sa: 0, gf: 0, ga: 0 }; });
-  cp.matches.forEach(m => {
+  cp.matches.concat((cp.games || []).map(gameAsMatch)).forEach(m => {
     if (!m.sets) return;
     const a = wonSets(m.sets), b = m.sets.length - a, ga = m.sets.reduce((x, s) => x + s[0], 0), gb = m.sets.reduce((x, s) => x + s[1], 0);
     const upd = (ids, won, sf, sa, gf, gg) => (ids || []).forEach(id => { const r = T[id]; if (!r) return; r.p++; if (won) r.w++; else r.l++; r.sf += sf; r.sa += sa; r.gf += gf; r.ga += gg; });
@@ -1003,13 +1003,33 @@ function cmatchTab() {
     <div class="court${win ? ' dn' : ''}">${team(m.team_a, 1, 'Team A')}${team(m.team_b, 2, 'Team B')}</div>
     ${sets.length ? `<div class="scorehd m">Score</div>${row(0, m.team_a)}${row(1, m.team_b)}<div class="m center mt8">Team ${win === 1 ? 'A' : 'B'} won.</div>` : '<div class="m center mt12">No result yet.</div>'}</div>`;
 }
+const roundNum = r => { const m = /(\d+)/.exec(r || ''); return m ? parseInt(m[1], 10) : 1e6; };
+const isListLayout = c => c.kind !== 'tournament' && c.layout === 'list';
+function compItems(cp) {
+  const its = cp.matches.map(m => ({ k: 'm', id: m.id, r: m.round_name || '', pos: m.position, m })).concat((cp.games || []).map(g => ({ k: 'g', id: g.id, r: g.competition_round || '', pos: g.competition_pos === null || g.competition_pos === undefined ? 1e6 : g.competition_pos, g })));
+  return its.sort((a, b) => a.pos - b.pos);
+}
+function compGroups(c, its) {
+  if (isListLayout(c)) return [{ r: '', items: its }];
+  const map = new Map(); its.forEach(it => { const r = it.r || 'Matches'; if (!map.has(r)) map.set(r, []); map.get(r).push(it); });
+  const gs = [...map].map(([r, items]) => ({ r, items }));
+  gs.sort(c.kind === 'tournament' ? (a, b) => (KO.indexOf(a.r) + 1 || 99) - (KO.indexOf(b.r) + 1 || 99) : (a, b) => roundNum(a.r) - roundNum(b.r));
+  return gs;
+}
+const gameAsMatch = g => { const res = oneRow(g.match_results), acc = (g.match_players || []).filter(x => x.invite === 'accepted'); return { team_a: acc.filter(x => x.team === 1).map(x => x.user_id), team_b: acc.filter(x => x.team === 2).map(x => x.user_id), sets: res && res.sets && res.sets.length ? res.sets : null }; };
+async function saveOrder(flat) {
+  const c = S.comp && S.comp.c; if (!c) return;
+  busy(true); const { error } = await sb.rpc('set_competition_order', { p_cid: c.id, p_items: flat.map(x => ({ k: x.k, id: x.id, r: x.r || '' })) }); busy(false);
+  if (error) { S.err = rpcErr(error); return render(); }
+  S.flash = 'Order saved.'; await loadComp(c.id);
+}
 function compView() {
   const back = `<button class="b" data-a="tab" data-t="compete">← Back</button>`, cp = S.comp;
   if (!cp) return `<div class="mt12">${back}</div>${errEl() || '<p class="m center pad-s">Loading…</p>'}`;
   const c = cp.c, creator = c.organizer_id === S.uid, org = creator || (cp.roles || {})[S.uid] === 'organizer';
   const opts = cp.players.map(id => `<option value="${esc(id)}">${esc(nm(id))}</option>`).join('');
   const sets3 = n => `<div class="setrow"><span class="m">Set ${n}</span><input id="s${n}a" type="number" min="0" max="7" inputmode="numeric" aria-label="Set ${n} team A"><span>–</span><input id="s${n}b" type="number" min="0" max="7" inputmode="numeric" aria-label="Set ${n} team B"></div>`;
-  const mrow = m => {
+  const mrow = (m, extra) => {
     const wa = m.sets && wonSets(m.sets) > m.sets.length - wonSets(m.sets), wb = m.sets && m.sets.length - wonSets(m.sets) > wonSets(m.sets);
     let ctl = '';
     if (org) {
@@ -1018,34 +1038,38 @@ function compView() {
       else ctl = `<div class="row mt8"><button class="b" data-a="cedit" data-id="${esc(m.id)}">${m.sets ? 'Change result' : 'Add result'}</button><button class="b" data-a="cmdel" data-id="${esc(m.id)}">Remove</button></div>`;
     }
     const sets = m.sets || [], row = (t, team, win) => `<div class="fr n${sets.length}${win ? ' win' : ''}"><div class="frp">${(team || []).map(id => `<span class="av" title="${esc(nm(id))}">${avIn(id)}</span>`).join('')}${win ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t] > x[1 - t] ? ' fw' : ''}">${esc(x[t])}</div>`).join('')}</div>`;
-    return `<div class="card cmc"><div class="cmopen" data-a="cmatch" data-id="${esc(m.id)}" role="button" tabindex="0"><div class="ftbl">${row(0, m.team_a, wa)}${row(1, m.team_b, wb)}</div><div class="m mt8">${esc(teamTxt(m.team_a))} vs ${esc(teamTxt(m.team_b))}${m.sets ? '' : ' · No result yet.'}</div></div>${ctl}</div>`;
+    return `<div class="card cmc"><div class="cmopen" data-a="cmatch" data-id="${esc(m.id)}" role="button" tabindex="0"><div class="ftbl">${row(0, m.team_a, wa)}${row(1, m.team_b, wb)}</div><div class="m mt8">${esc(teamTxt(m.team_a))} vs ${esc(teamTxt(m.team_b))}${m.sets ? '' : ' · No result yet.'}</div></div>${ctl}${extra || ''}</div>`;
+  };
+  const listHtml = () => {
+    const groups = compGroups(c, compItems(cp)), flat = groups.flatMap(g => g.items), rounds = isListLayout(c) ? [] : c.kind === 'tournament' ? KO.slice() : (() => { const ex = [...new Set(flat.map(x => x.r).filter(Boolean))]; const mx = Math.min(30, Math.max(0, ...ex.map(roundNum).filter(n => n < 1e6)) + 1); if (!ex.includes('Round ' + mx)) ex.push('Round ' + mx); return ex.sort((a, b) => roundNum(a) - roundNum(b)); })();
+    const mv = it => { if (!org || (it.k === 'm' && (S.compEdit === it.id || S.cmDel === it.id))) return ''; const at = `data-k="${it.k}" data-id="${esc(it.id)}"`; return `<div class="row w mt8"><button class="b" data-a="cmove" ${at} data-d="-1" aria-label="Move up" title="Move up">↑</button><button class="b" data-a="cmove" ${at} data-d="1" aria-label="Move down" title="Move down">↓</button>${rounds.length ? `<select class="cmr" data-cmr ${at} aria-label="Round">${(rounds.includes(it.r) ? rounds : rounds.concat(it.r ? [it.r] : [])).map(r => `<option value="${esc(r)}"${r === it.r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select>` : ''}</div>`; };
+    const gcard = it => { const g = it.g, gm = gameAsMatch(g), sets = gm.sets || [], w = sets.length ? winnerOf(sets) : 0, acc = (g.match_players || []).filter(x => x.invite === 'accepted');
+      const row = t => `<div class="fr n${sets.length}${w === t ? ' win' : ''}"><div class="frp">${acc.filter(x => x.team === t).map(x => `<span class="av">${avIn(x.user_id)}</span>`).join('')}${w === t ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`;
+      return `<div class="card cmc"><div class="cmopen" data-a="game" data-id="${esc(g.id)}" data-from="games" role="button" tabindex="0"><div class="row sp"><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(g.location)}</div><span class="tag">${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></div><div class="ftbl">${row(1)}${row(2)}</div>${sets.length ? '' : '<div class="m mt8">No result yet.</div>'}</div>${mv(it)}</div>`; };
+    const one = it => it.k === 'm' ? mrow(it.m, mv(it)) : gcard(it);
+    if (!flat.length) return '<div class="card m mt12">No matches yet.</div>';
+    return groups.map(gr => (gr.r ? `<div class="m mt14">${esc(gr.r)}</div>` : '<div class="mt12"></div>') + gr.items.map(one).join('')).join('');
   };
   let h = `<div class="mt12">${back}</div>${errEl()}<div class="card"><div class="row sp"><div class="t">${esc(c.name)}</div><span class="tag">${esc(CK[c.kind] || c.kind)}</span></div>
     <div class="m mt4">${org ? 'You organize this competition.' : 'Organized by ' + esc(nm(c.organizer_id)) + '.'} ${cp.players.length} players.</div><div class="m mt4">${esc(CDESC[c.kind] || '')}</div></div>`;
   if (c.kind === 'tournament') {
     const fin = cp.matches.find(m => m.round_name === 'Final' && m.sets && wonSets(m.sets) !== m.sets.length - wonSets(m.sets));
     if (fin) h += `<div class="card ok-card"><b>Champions: ${esc(teamTxt(wonSets(fin.sets) > fin.sets.length - wonSets(fin.sets) ? fin.team_a : fin.team_b))}</b></div>`;
-    const rounds = [...new Set(cp.matches.map(m => m.round_name))].sort((a, b) => (KO.indexOf(a) + 1 || 99) - (KO.indexOf(b) + 1 || 99));
-    h += rounds.length ? rounds.map(r => `<div class="m mt14">${esc(r || 'Matches')}</div>` + cp.matches.filter(m => m.round_name === r).map(mrow).join('')).join('') : '<div class="card m">No matches yet.</div>';
+    h += listHtml();
   } else {
     const st = standings(cp);
     h += `<div class="card"><b>Table</b><div class="m mt4">Matches are played in pairs, but points are individual: each player of the winning pair gets 3 points. Players with the same points share the same position.</div><div class="tbl mt8"><div class="tr th"><span>#</span><span class="nmc">Player</span><span>P</span><span>W</span><span>L</span><span>Pts</span></div>
       ${st.map((r, i) => `<div class="tr"><span>${r.pos}</span><span class="nmc">${esc(nm(r.id))}</span><span>${r.p}</span><span>${r.w}</span><span>${r.l}</span><b>${r.pts}</b></div>`).join('')}</div></div>`;
-    const rounds = [...new Set(cp.matches.map(m => m.round_name))];
-    h += rounds.length ? rounds.map(r => `<div class="m mt14">${esc(r || 'Matches')}</div>` + cp.matches.filter(m => m.round_name === r).map(mrow).join('')).join('') : '<div class="card m">No matches yet.</div>';
+    h += listHtml();
   }
-  if ((cp.games || []).length) {
-    h += '<div class="m mt14">Games played in PLAYSELF</div>' + cp.games.map(g => {
-      const res = oneRow(g.match_results), sets = res ? res.sets || [] : [], w = winnerOf(sets), acc = (g.match_players || []).filter(x => x.invite === 'accepted');
-      const row = t => `<div class="fr n${sets.length}${sets.length && w === t ? ' win' : ''}"><div class="frp">${acc.filter(x => x.team === t).map(x => `<span class="av">${avIn(x.user_id)}</span>`).join('')}${sets.length && w === t ? '<span class="wl">Winners</span>' : ''}</div>${sets.map(x => `<div class="fsc${x[t - 1] > x[2 - t] ? ' fw' : ''}">${esc(x[t - 1])}</div>`).join('')}</div>`;
-      return `<div class="card click" role="button" tabindex="0" data-a="game" data-id="${esc(g.id)}" data-from="games"><div class="row sp"><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(g.location)}</div><span class="tag">${g.type === 'competitive' ? 'Competitive' : 'Friendly'}</span></div><div class="ftbl">${row(1)}${row(2)}</div></div>`;
-    }).join('');
+  if (org) {
+    h += `<form class="card" data-f="compedit" novalidate><b>Edit competition</b><label class="l" for="cen">Name</label><input id="cen" maxlength="40" value="${esc(c.name)}">${c.kind === 'tournament' ? '' : `<label class="l" for="cel">How the games are shown</label><select id="cel"><option value="rounds"${c.layout !== 'list' ? ' selected' : ''}>In rounds</option><option value="list"${c.layout === 'list' ? ' selected' : ''}>Just a list of games</option></select><div class="m mt4">With rounds you can group the games and move them between rounds. A list shows the games one after the other. You can rearrange them with the arrows either way.</div>`}<div id="cemsg" class="msg" role="alert"></div><button type="submit" class="big p">Save</button></form>`;
   }
   if (org) {
     const sel = (id, label, opt) => `<div><label class="l" for="${id}">${label}</label><select id="${id}"><option value="">${opt ? '—' : 'Choose'}</option>${opts}</select></div>`;
     const nextRound = Math.min(30, Math.max(1, ...cp.matches.map(m => parseInt((m.round_name || '').replace(/\D/g, ''), 10) || 1)));
     h += `<form class="card" data-f="cadd" novalidate><b>Add a match</b>
-      ${c.kind === 'tournament' ? `<label class="l" for="cr">Round</label><select id="cr">${KO.map(r => `<option>${r}</option>`).join('')}</select>` : `<label class="l" for="cr">Round number</label><input id="cr" type="number" min="1" max="30" inputmode="numeric" value="${nextRound}">`}
+      ${isListLayout(c) ? '' : c.kind === 'tournament' ? `<label class="l" for="cr">Round</label><select id="cr">${KO.map(r => `<option>${r}</option>`).join('')}</select>` : `<label class="l" for="cr">Round number</label><input id="cr" type="number" min="1" max="30" inputmode="numeric" value="${nextRound}">`}
       <div class="m mt8">Team A</div><div class="two">${sel('ca1', 'Player 1', false)}${sel('ca2', 'Player 2 (optional)', true)}</div>
       <div class="m mt8">Team B</div><div class="two">${sel('cb1', 'Player 1', false)}${sel('cb2', 'Player 2 (optional)', true)}</div>
       <div id="camsg" class="msg" role="alert"></div><button type="submit" class="big p">Add match</button></form>`;
@@ -1184,6 +1208,12 @@ const actions = {
     busy(true); const { error } = await sb.rpc('set_competition_organizer', { p_cid: c.id, p_user: d.id, p_on: d.on === '1' }); busy(false);
     if (error) { S.err = rpcErr(error); return render(); }
     S.flash = d.on === '1' ? 'Organizer added.' : 'Organizer removed.'; await loadComp(c.id);
+  },
+  cmove: async d => {
+    const c = S.comp && S.comp.c; if (!c || !isUuid(d.id) || !['m', 'g'].includes(d.k)) return;
+    const flat = compGroups(c, compItems(S.comp)).flatMap(g => g.items), i = flat.findIndex(x => x.k === d.k && x.id === d.id), j = i + Number(d.d);
+    if (i < 0 || j < 0 || j >= flat.length || (!isListLayout(c) && flat[j].r !== flat[i].r)) return;
+    [flat[i], flat[j]] = [flat[j], flat[i]]; await saveOrder(flat);
   },
   cflt: d => { if (d.v === 'all' || d.v === 'mine') { S.cflt = d.v; render(); } },
   cmatch: d => { if (!isUuid(d.id) || !S.comp) return; S.tab = 'cmatch'; S.cmid = d.id; S.err = null; S.flash = null; render(); window.scrollTo(0, 0); },
@@ -1497,13 +1527,23 @@ const forms = {
   cadd: async () => {
     const e = document.getElementById('camsg'), c = S.comp.c, a = [val('ca1'), val('ca2')].filter(Boolean), b = [val('cb1'), val('cb2')].filter(Boolean);
     let round;
-    if (c.kind === 'tournament') { round = val('cr'); if (!KO.includes(round)) return void (e.textContent = 'Choose the round.'); }
+    if (isListLayout(c)) round = 'Match';
+    else if (c.kind === 'tournament') { round = val('cr'); if (!KO.includes(round)) return void (e.textContent = 'Choose the round.'); }
     else { const n = parseInt(val('cr'), 10); if (!(n >= 1 && n <= 30)) return void (e.textContent = 'Round number from 1 to 30.'); round = 'Round ' + n; }
     if (!a.length || a.length !== b.length) { e.textContent = 'Each team needs the same number of players, one or two.'; return; }
     if (new Set(a.concat(b)).size !== a.length * 2 || !a.concat(b).every(isUuid)) { e.textContent = 'A player cannot be in both teams or twice in one team.'; return; }
     busy(true); const { error } = await sb.rpc('add_competition_match', { cid: c.id, p_stage: STAGE[c.kind], p_round: round, a, b }); busy(false);
     if (error) { e.textContent = rpcErr(error); return; }
     S.flash = 'Match added.'; await loadComp(c.id);
+  },
+  compedit: async () => {
+    const e = document.getElementById('cemsg'), c = S.comp && S.comp.c; if (!c || !e) return;
+    const name = val('cen'), lay = c.kind === 'tournament' ? 'rounds' : val('cel');
+    if (!name || name.length > 40) { e.textContent = 'The name must have 1 to 40 characters.'; return; }
+    if (!['rounds', 'list'].includes(lay)) { e.textContent = 'Choose how the games are shown.'; return; }
+    busy(true); const { error } = await sb.rpc('edit_competition', { p_cid: c.id, p_name: name, p_layout: lay }); busy(false);
+    if (error) { e.textContent = rpcErr(error); return; }
+    S.flash = 'Competition saved.'; await loadComp(c.id);
   },
   cpadd: async () => {
     const e = document.getElementById('cpmsg'), c = S.comp && S.comp.c, id = val('cpp'); if (!c || !e) return;
@@ -1672,6 +1712,13 @@ document.addEventListener('click', e => {
   const fn = actions[t.dataset.a];
   if (fn) fn(t.dataset);
 });
+async function moveToRound(sel) {
+  const c = S.comp && S.comp.c, id = sel.dataset.id, k = sel.dataset.k, r = sel.value; if (!c || !isUuid(id) || !['m', 'g'].includes(k) || !r || r.length > 30) return;
+  const flat = compGroups(c, compItems(S.comp)).flatMap(g => g.items), i = flat.findIndex(x => x.k === k && x.id === id); if (i < 0 || flat[i].r === r) return;
+  const it = flat.splice(i, 1)[0]; it.r = r;
+  let last = -1; flat.forEach((x, n) => { if (x.r === r) last = n; });
+  flat.splice(last < 0 ? flat.length : last + 1, 0, it); await saveOrder(flat);
+}
 async function uploadAvatar(input) {
   const f = input.files && input.files[0]; input.value = ''; if (!f || S.avup) return;
   const m = document.getElementById('avmsg'), say2 = t => { if (m) m.textContent = t; };
@@ -1707,6 +1754,7 @@ document.addEventListener('change', e => {
   if (t.matches('input[type=file][data-up]')) uploadMedia(t);
   else if (t.matches('input[type=file][data-fbup]')) uploadFb(t);
   else if (t.matches('input[type=file][data-avup]')) uploadAvatar(t);
+  else if (t.matches('select[data-cmr]')) moveToRound(t);
   else if (t.matches('select[data-oth]')) { S.oth = S.oth || {}; S.oth[t.id] = t.value === '__other'; render(); }
   else if (t.id === 'alm') saveAlarm(t.value);
   else if (t.id === 'fbt' && (FBT.includes(t.value) || t.value === COACHT || t.value === DELT)) { S.fbt = t.value; render(); }
