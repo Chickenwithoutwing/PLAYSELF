@@ -184,9 +184,9 @@ function render() {
 const initialsOf = p => ((p.first_name || '?')[0] + ((p.last_name || '')[0] || '')).toUpperCase();
 const fmtDay = iso => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const fmtTime = iso => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-const nm = id => { const p = S.pf[id]; return p ? `${p.first_name} ${p.last_name}` : 'Player'; };
+const nm = id => { const p = S.pf[id]; return p ? `${p.first_name} ${p.last_name}`.trim() : 'Player'; };
 const ini = id => S.pf[id] ? initialsOf(S.pf[id]) : '?';
-const gone = id => !!(S.pf[id] && S.pf[id].deleted_at);
+const gone = id => !!(S.pf[id] && (S.pf[id].deleted_at || S.pf[id].guest_of));
 const lv = id => S.pf[id] && S.pf[id].level !== null ? Number(S.pf[id].level).toFixed(2) : '–';
 const members = g => (g.match_players || []).filter(p => p.invite === 'accepted');
 const isMember = g => members(g).some(p => p.user_id === S.uid);
@@ -197,7 +197,7 @@ const avgLv = g => { const a = members(g).filter(p => !gone(p.user_id)).map(p =>
 const TYPE = { friendly: 'Friendly', competitive: 'Competitive' }, EVT = { casual: 'Casual', tournament: 'Tournament', mix: 'Mix', league: 'League' }, GEN = { mixed: 'Mixed', male: 'Men', female: 'Women' };
 const RPC_MSG = {
   'you have another game at that time': 'You already have a game at that time.',
-  'game is full': 'This game is already full.', 'game not available': 'This game is no longer available.',
+  'game is full': 'This game is already full.', 'guests can only play friendly games': 'Guests can only be added to friendly games.', 'that spot is taken': 'That spot was just taken. Choose another.', 'only players can add a guest': 'Only players of this game can add a guest.', 'too many guests today': 'You added too many guests today. Try again tomorrow.', 'the name must be 1 to 30 characters': 'The name can have up to 30 characters.', 'the name has invalid characters': 'The name has invalid characters.', 'game not available': 'This game is no longer available.',
   'you cannot join this game': 'You cannot join this game.', 'already in this game': 'You are already in this game.',
   'start time must be in the future': 'The game must start in the future.', 'start time is too far away': 'Choose a date within the next year.',
   'invalid duration': 'Choose a duration between 30 minutes and 4 hours.', 'place is too long': 'The place name is too long.',
@@ -232,7 +232,7 @@ const GSEL = 'id,created_by,type,starts_at,ends_at,location,is_open,status,event
 async function loadProfiles(rows) {
   const ids = [...new Set(rows.flatMap(g => (g.match_players || []).map(p => p.user_id)).concat(rows.map(g => g.created_by)))].filter(id => !S.pf[id]);
   if (!ids.length) return;
-  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at,deleted_at').in('id', ids);
+  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at,deleted_at,guest_of').in('id', ids);
   (data || []).forEach(p => { S.pf[p.id] = p; });
 }
 async function loadGames(kind) {
@@ -264,7 +264,7 @@ async function loadGames(kind) {
 async function loadIds(ids) {
   ids = [...new Set(ids)].filter(id => id && !S.pf[id]);
   if (!ids.length) return;
-  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at,deleted_at').in('id', ids);
+  const { data } = await sb.from('profiles').select('id,first_name,last_name,level,city,plays_at,deleted_at,guest_of').in('id', ids);
   (data || []).forEach(p => { S.pf[p.id] = p; });
 }
 async function loadOne(id, quiet) {
@@ -371,7 +371,7 @@ function chatCard(g) {
 }
 
 function tab(t) {
-  S.alOpen = false; stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.compEdit = null; S.cmDel = null; S.cdel = false; S.replyId = null;
+  S.alOpen = false; S.guesting = false; stopChat(); S.tab = t; S.flash = null; S.err = null; S.leaving = false; S.from = null; S.repId = null; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.compEdit = null; S.cmDel = null; S.cdel = false; S.replyId = null;
   render();
   if (t === 'games') loadGames('mine'); else if (t === 'open') loadGames('open'); else if (t === 'alerts') loadNotes(); else if (t === 'chats') loadChats(); else if (t === 'profile') { loadSocial(); loadPriv(); loadHelp(); loadStats(); }
   else if (t === 'media') { S.ytCur = null; loadMyMedia(); loadYt(); } else if (t === 'compete') loadComps(); else if (t === 'compnew') { if (!S.soc) loadSocial(); } else if (t === 'admin') loadAdmin();
@@ -422,7 +422,7 @@ function gameTab() {
   const cell = (t, s) => {
     const all = members(g).find(x => x.team === t && x.side === s);
     if (!all) return '<div class="cell"><span class="av o">+</span><span class="m">Open spot</span></div>';
-    if (gone(all.user_id)) return `<div class="cell pcell"><span class="av o">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b></div>`;
+    if (gone(all.user_id)) { const gp = S.pf[all.user_id], can = gp && gp.guest_of && mem && fut && g.status === 'scheduled' && (gp.guest_of === S.uid || g.created_by === S.uid); return `<div class="cell pcell"><span class="av o">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b>${can ? `<button class="b" data-a="rmguest" data-id="${esc(all.user_id)}" aria-label="Remove ${esc(nm(all.user_id))}">Remove</button>` : ''}</div>`; }
     if (S.mode && mem && fut && g.status === 'scheduled' && !(S.mode === 'remove' && all.user_id === S.uid)) return `<button class="cell pcell pick${S.sel === all.user_id ? ' on' : ''}" data-a="pick" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="m">Level ${esc(lv(all.user_id))}</span></button>`;
     return `<button class="cell pcell" data-a="player" data-id="${esc(all.user_id)}"><span class="av">${esc(ini(all.user_id))}</span><b class="nm">${esc(nm(all.user_id))}</b><span class="m">Level ${esc(lv(all.user_id))}</span></button>`;
   };
@@ -435,7 +435,7 @@ function gameTab() {
   else if (!mem && !g.is_open) act = '<div class="m">This game is not open to other players.</div>';
   else if (mem && fut) act = S.leaving
     ? `<div class="m">Leave this game?</div><div class="row mt8"><button class="b" data-a="leave" data-id="${esc(g.id)}">Yes, leave</button><button class="b" data-a="leavecancel">Stay</button></div>`
-    : `${f > 0 ? inviteHtml(g) : ''}<button class="big" data-a="leaveask">Leave game</button>`;
+    : `${f > 0 ? inviteHtml(g) + guestHtml(g) : ''}<button class="big" data-a="leaveask">Leave game</button>`;
   return `<div class="mt12">${back}</div>${errEl()}
     <div class="card"><div class="row sp"><div><b>${g.created_by === S.uid ? 'Your game' : esc(nm(g.created_by)) + '’s game'}</b><div class="m">${esc(fmtDay(g.starts_at))} · ${esc(fmtTime(g.starts_at))}–${esc(fmtTime(g.ends_at))}</div></div><span class="tag">${f > 0 ? f + ' spot' + (f > 1 ? 's' : '') + ' left' : 'Full'}</span></div>
     <div class="m mt4">${esc(g.location)}${g.court ? ' · ' + esc(g.court) : ''}${g.city ? ' · ' + esc(g.city) : ''}</div>
@@ -550,6 +550,16 @@ function playerTab() {
     <div class="level sm">${d.level === null ? '–' : Number(d.level).toFixed(2)}</div><div class="m">${d.level === null ? '' : lbl(Number(d.level))}</div>${d.bio ? `<div class="mt8">${esc(d.bio)}</div>` : ''}
     <div class="row c w mt8">${d.hand ? `<span class="tag">${d.hand === 'left' ? 'Left-handed' : 'Right-handed'}</span>` : ''}${d.side ? `<span class="tag">${{ left: 'Plays left side', right: 'Plays right side', no_preference: 'Either side' }[d.side]}</span>` : ''}${S.pcoach && S.pcoach.verified ? `<span class="tag">Coach · ${esc(S.pcoach.specialties)} · ${esc(Number(S.pcoach.price_per_hour).toFixed(0))} €/h</span>` : ''}${d.club ? `<span class="tag">${esc(d.club)}</span>` : ''}${d.nationality ? `<span class="tag">${esc(d.nationality)}</span>` : ''}</div></div>
     ${trophyHtml(S.ptroph)}<div class="mt12">${btn}</div><div class="mt8">${blk}</div>`;
+}
+function guestHtml(g) {
+  if (g.type !== 'friendly') return '';
+  if (!S.guesting) return `<button class="big mt8" data-a="guestopen">Add a guest</button>`;
+  const free = [[1, 'left'], [1, 'right'], [2, 'left'], [2, 'right']].filter(x => !members(g).some(p => p.team === x[0] && p.side === x[1]));
+  return `<form class="card" data-f="addguest" novalidate><div class="row sp"><b>Add a guest</b><button type="button" class="b" data-a="guestclose">Close</button></div>
+    <div class="m mt4">For a player who is not using the app. They take a spot with just their name, so the game is complete.</div>
+    <label class="l" for="gname">Name</label><input id="gname" maxlength="30" autocomplete="off">
+    <label class="l" for="gspot">Spot</label><select id="gspot">${free.map(x => `<option value="${x[0]}-${x[1]}">Team ${x[0]} · ${x[1]} side</option>`).join('')}</select>
+    ${msgEl()}<button type="submit" class="big p mt8">Add guest</button></form>`;
 }
 function inviteHtml(g) {
   if (!S.soc) { loadSocial(); return ''; }
@@ -1022,7 +1032,7 @@ const actions = {
   alopen: () => { S.alOpen = true; loadNotes(); },
   alclose: () => { S.alOpen = false; render(); },
   flt: d => { if (d.v === 'all' || d.v === 'near') { S.flt = d.v; render(); } },
-  game: d => { stopChat(); S.tab = 'game'; S.from = d.from === 'open' ? 'open' : d.from === 'home' ? 'home' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.pend = []; render(); loadOne(d.id); },
+  game: d => { stopChat(); S.guesting = false; S.tab = 'game'; S.from = d.from === 'open' ? 'open' : d.from === 'home' ? 'home' : 'games'; S.cur = null; S.err = null; S.leaving = false; S.flash = null; S.repId = null; S.draft = ''; S.inviting = false; S.mode = null; S.sel = null; S.editing = false; S.cancelAsk = false; S.pend = []; render(); loadOne(d.id); },
   leaveask: () => { S.leaving = true; render(); },
   player: async d => {
     if (!isUuid(d.id)) return;
@@ -1149,6 +1159,13 @@ const actions = {
     if (error) { S.err = 'We could not close this message.'; return render(); }
     S.flash = 'Closed.'; await loadAdmin();
   },
+  guestopen: () => { S.guesting = true; render(); },
+  guestclose: () => { S.guesting = false; render(); },
+  rmguest: async d => {
+    if (!isUuid(d.id) || !S.cur) return; busy(true); const { error } = await sb.rpc('remove_guest', { mid: S.cur.id, gid: d.id }); busy(false);
+    if (error) { S.err = rpcErr(error); return render(); }
+    S.flash = 'Guest removed.'; await loadOne(S.cur.id);
+  },
   inviteopen: () => { S.inviting = true; render(); },
   inviteclose: () => { S.inviting = false; render(); },
   invite: async d => {
@@ -1259,7 +1276,7 @@ const forms = {
     if (S.prole === 'coach') { const c = await sb.from('coach_profiles').select('user_id').eq('verified', true).limit(200); if (c.error) { e.textContent = 'Search failed. Please try again.'; return; } ids = (c.data || []).map(x => x.user_id).filter(isUuid); }
     if (S.prole === 'org') { const o = await sb.from('organizer_stats').select('user_id').gt('events_count', 0).limit(200); if (o.error) { e.textContent = 'Search failed. Please try again.'; return; } ids = (o.data || []).map(x => x.user_id).filter(isUuid); }
     if (ids && !ids.length) { S.sr = []; return render(); }
-    let qb = sb.from('profiles').select('id,first_name,last_name,level,city,plays_at').neq('id', S.uid).is('deleted_at', null).limit(20);
+    let qb = sb.from('profiles').select('id,first_name,last_name,level,city,plays_at').neq('id', S.uid).is('deleted_at', null).is('guest_of', null).limit(20);
     if (ids) qb = qb.in('id', ids);
     if (q.length >= 2) qb = qb.or(`first_name.ilike.*${q}*,last_name.ilike.*${q}*,city.ilike.*${q}*,plays_at.ilike.*${q}*,club.ilike.*${q}*`);
     const r = await qb;
@@ -1355,6 +1372,14 @@ const forms = {
   fbfrm: async d => {
     const k = Number(d.k), f = (S.fbfiles || [])[k]; if (!f) return;
     S.fbfiles.splice(k, 1); render(); sb.storage.from('feedback-files').remove([f.path]);
+  },
+  addguest: async () => {
+    const name = val('gname').replace(/\s+/g, ' ').trim(), spot = val('gspot').split('-');
+    if (!name) return say('Write the guest’s name.'); if (name.length > 30) return say('The name can have up to 30 characters.');
+    if (spot.length !== 2 || !['1', '2'].includes(spot[0]) || !['left', 'right'].includes(spot[1])) return say('Choose a spot.');
+    busy(true); const { error } = await sb.rpc('add_guest', { mid: S.cur.id, p_name: name, p_team: Number(spot[0]), p_side: spot[1] }); busy(false);
+    if (error) return say(rpcErr(error));
+    S.guesting = false; S.flash = 'Guest added.'; await loadOne(S.cur.id);
   },
   fbreply: async () => {
     const text = val('rtext'); if (!text) return say('Write a reply.'); if (text.length > 500) return say('Replies can have up to 500 characters.');
