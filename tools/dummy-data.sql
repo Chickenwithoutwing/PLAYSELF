@@ -96,11 +96,12 @@ begin
 
   -- competitions
   insert into competitions(id, organizer_id, kind, format, name, created_at) values (C1, B, 'league', 'league', 'Lisbon Winter League', now() - interval '25 days'), (C2, B, 'tournament', 'tournament', 'Summer Social 2026', now() - interval '60 days');
-  insert into competition_players(competition_id, user_id) values (C1,B),(C1,u[1]),(C1,u[2]),(C1,u[3]),(C1,u[4]),(C1,RUI),(C2,B),(C2,u[4]),(C2,u[1]),(C2,u[2]);
+  insert into competition_players(competition_id, user_id) values (C1,B),(C1,u[1]),(C1,u[2]),(C1,u[3]),(C1,u[4]),(C1,u[5]),(C1,u[6]),(C1,RUI),(C2,B),(C2,u[4]),(C2,u[1]),(C2,u[2]);
+  -- league: played in pairs, partners change every round
   insert into competition_matches(competition_id, stage, round_name, team_a, team_b, sets, position) values
-   (C1,'round','Round 1',array[B],array[u[1]],'[[6,4],[6,3]]',0), (C1,'round','Round 1',array[u[2]],array[u[3]],'[[3,6],[6,4],[6,2]]',1), (C1,'round','Round 1',array[u[4]],array[RUI],'[[6,0],[6,1]]',2),
-   (C1,'round','Round 2',array[B],array[u[2]],'[[6,2],[6,3]]',3), (C1,'round','Round 2',array[u[1]],array[u[4]],'[[4,6],[3,6]]',4), (C1,'round','Round 2',array[u[3]],array[RUI],'[[6,3],[6,2]]',5),
-   (C1,'round','Round 3',array[B],array[u[4]],null,6), (C1,'round','Round 3',array[u[1]],array[u[2]],'[[6,4],[7,5]]',7),
+   (C1,'round','Round 1',array[B,u[1]],array[u[2],u[3]],'[[6,4],[6,3]]',0), (C1,'round','Round 1',array[u[4],u[5]],array[u[6],RUI],'[[6,0],[6,1]]',1),
+   (C1,'round','Round 2',array[B,u[2]],array[u[1],u[4]],'[[6,2],[6,3]]',2), (C1,'round','Round 2',array[u[3],u[6]],array[u[5],RUI],'[[6,3],[6,2]]',3),
+   (C1,'round','Round 3',array[B,u[4]],array[u[3],u[1]],null,4), (C1,'round','Round 3',array[u[2],u[5]],array[u[6],RUI],'[[3,6],[6,4],[6,2]]',5),
    (C2,'knockout','Final',array[B,u[4]],array[u[1],u[2]],'[[6,4],[6,3]]',0);
   insert into trophies(user_id, text, competition_id) values (B, 'Champion · Summer Social 2026', C2), (u[4], 'Champion · Summer Social 2026', C2);
   insert into organizer_stats(user_id, events_count, last_event_on) values (B, 2, current_date) on conflict (user_id) do update set events_count = 2, last_event_on = current_date;
